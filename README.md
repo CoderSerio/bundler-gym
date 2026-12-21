@@ -9,7 +9,7 @@
 
 **[打开在线练习](https://coderserio.github.io/bundler-gym/)** · [本地运行与构建](playground/README.md)
 
-00 至 11 共 12 关都有浏览器练习。拖动分隔条可调整题目、配置编辑器和判题结果的大小。第 01 题支持 esbuild、Rollup、Rolldown、Rspack 和 webpack，可以对照输入文件和构建产物，观察同一处改动如何影响文件名。
+浏览器版有 15 道练习，涵盖原项目的 12 个关卡。还可以从[手写插件](https://coderserio.github.io/bundler-gym/#12)开始，练习插件钩子、AST 遍历和链式配置。拖动分隔条可调整题目、配置编辑器和判题结果的大小。第 01 题支持 esbuild、Rollup、Rolldown、Rspack 和 webpack，可以对照输入文件和构建产物，观察同一处改动如何影响文件名。
 
 ## 目录结构
 - `cases/00-basic` … `11-plugin-loader`: 练习场景

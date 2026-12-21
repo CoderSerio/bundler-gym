@@ -30,6 +30,9 @@ export function unavailable(id, engine) {
     '09': '通过模块联邦暴露远程模块',
     10: '用模块别名消除循环依赖',
     11: '用编译期常量和插件处理产物',
+    12: '编写使用 apply 和 processAssets 的插件',
+    13: '用插件分析 JavaScript 产物的 AST',
+    14: '用 rspack-chain 调整插件参数',
   }
   return `本题练习${topics[id]}，暂未提供 ${engine} 版本。`
 }

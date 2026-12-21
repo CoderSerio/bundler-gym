@@ -7,6 +7,8 @@ import { webpackCases } from './webpack-case.js'
 import { runtimeCases } from './runtime-cases.js'
 import { modernCases } from './modern-cases.js'
 import { advancedCases } from './advanced-cases.js'
+import { pluginCases } from './plugin-cases.js'
+import { chainCases } from './chain-case.js'
 
 export const originals = [
   '00-basic',
@@ -37,11 +39,12 @@ export function catalog(fixtures) {
     runtime: runtimeCases(),
     modern: modernCases(),
     advanced: advancedCases(),
+    scripts: [...pluginCases(), ...chainCases()],
   }
   const variants = Object.entries(groups).flatMap(([group, entries]) =>
     entries.map((task) => ({ ...task, group })),
   )
   const variant = (id, engine) => variants.find((t) => t.id === id && t.engine === engine)
-  const tasks = originals.map((dir) => variants.find((item) => item.id === dir.slice(0, 2)))
+  const tasks = [...new Set(variants.map((t) => t.id))].sort().map((id) => variants.find((t) => t.id === id))
   return { tasks, variants, variant }
 }

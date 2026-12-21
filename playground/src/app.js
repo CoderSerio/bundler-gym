@@ -106,6 +106,9 @@ document.querySelectorAll('i[data-icon]').forEach((i) => {
 })
 const repo = 'https://github.com/CoderSerio/bundler-gym/tree/main/cases/'
 const fixtures = JSON.parse($('#fixtures').textContent)
+const scriptTask = (t) => t.group === 'scripts'
+const docLabel = (t) =>
+  t.id === '14' ? 'Rsbuild 链式配置文档' : t.engine + (scriptTask(t) ? ' 插件文档' : ' 配置文档')
 const versions = JSON.parse($('#versions').textContent)
 const { tasks, variants, variant } = catalog(fixtures)
 setupPanels()
@@ -195,15 +198,22 @@ function library() {
 }
 $('#library').onclick = $('#progress').onclick = library
 $('#help').onclick = () => {
+  const instructions = scriptTask(task)
+    ? '本题编写 JavaScript。使用 export default 导出' +
+      (task.id === '14'
+        ? '同步函数。配置链来自 rspack-chain，回调提供 isProd。'
+        : '插件类。支持 thisCompilation 与 processAssets 的同步 tap 和 JSON 清单输出。') +
+      '代码在独立的 QuickJS 环境内运行，不能访问网络、浏览器或导入外部模块。可用 console.log 在判题结果中查看参数。'
+    : '请填写 JSON5 配置对象，可写注释、单引号和尾逗号。只需填写本题选项，不能写导入语句或函数。'
   modal(
     '如何练习',
     `<div class="help">
     <p>点编辑器左上角选择打包器。每个打包器都有独立草稿和通过记录，任选一个通过即可完成本题。悬停或轻触灰色选项可查看限制。</p>
     <p>拖动分隔条可调整面板大小，拖动交点可同时调整两个方向。双击或按回车恢复默认，方向键可以微调。</p>
-    <p>默认入口是 src/index.js，产物放在 output/。只需编辑和本题有关的配置。可写注释、单引号和尾逗号，无需写导入语句或函数。用到插件的题目已预装插件，只需填写选项。</p>
+    <p>默认入口是 src/index.js，产物放在 output/。${instructions}</p>
     <p><strong>运行</strong> 会调用真实打包器并展示每项检查。左侧「项目文件」只显示输入文件。右下角的「构建产物」可以查看 output/，切换轮次对比不同版本。</p>
     <p><strong>提交判题</strong> 会重新运行全部检查，通过后记录进度。输入和产物均留在浏览器内，${persistent ? '草稿和进度保存在当前浏览器。' : '当前浏览器无法持久保存进度。'}</p>
-    <p>本题可用字段</p><code>${(task.fields || options[task.id] || ['output.format', 'output.entryFileNames', 'output.chunkFileNames', 'output.manualChunks']).join(' · ')}</code>
+    <p>${scriptTask(task) ? '本题常用接口' : '本题可用字段'}</p><code>${(task.fields || options[task.id] || ['output.format', 'output.entryFileNames', 'output.chunkFileNames', 'output.manualChunks']).join(' · ')}</code>
     <button class="simple" id="notices">第三方许可 ${icon('ChevronRight', 15)}</button></div>`,
   )
   $('#notices').onclick = async () => {
@@ -276,18 +286,18 @@ function heading(t) {
   return `<h1><span>${t.id}.</span> ${t.title}</h1>
     <div class="tags"><span class="tag difficulty ${t.level === '进阶' ? 'medium' : ''}"><i></i>${t.level}</span>
     <span class="tag">${engineMark(t.engine)} ${t.engine}</span>
+    ${scriptTask(t) ? '<span class="tag script-tag">JavaScript</span>' : ''}
     ${passed(t) ? `<span class="passed">${icon('CircleCheck', 15)} 已通过</span>` : ''}</div>`
 }
 function knowledgeArticle(t) {
   const { title, intro, sections, sources } = t.knowledge ?? knowledge[t.id]
   const format = (text) => escape(text).replace(/`([^`]+)`/g, '<code>$1</code>')
-  const references = [
-    ...sources,
-    {
+  const references = [...sources]
+  if (!scriptTask(t))
+    references.push({
       title: 'Bundler Gym · 第 ' + t.id + ' 关学习笔记',
       url: repo.replace('/tree/', '/blob/') + originals[Number(t.id)] + '/docs/learning.md',
-    },
-  ]
+    })
   return `<article class="knowledge">
     <h2>${format(title)}</h2>
     <p>${format(intro)}</p>
@@ -318,7 +328,7 @@ function statement(tab) {
       <h3>验收条件</h3>
       <ol>${task.checks.map((c) => `<li>${c}</li>`).join('')}</ol>
       <div class="hints">${task.hints.map((text, i) => `<details><summary>${icon('Lightbulb', 17)} 提示 ${i + 1} <div class="spacer"></div>${icon('ChevronDown', 16)}</summary><p>${text}</p></details>`).join('')}</div>
-      <a class="doclink" href="${task.docs}" target="_blank" rel="noopener">${icon('BookOpenText', 16)} ${task.engine} 配置文档 ${icon('ArrowUpRight', 14)}</a>
+      <a class="doclink" href="${task.docs}" target="_blank" rel="noopener">${icon('BookOpenText', 16)} ${docLabel(task)} ${icon('ArrowUpRight', 14)}</a>
       </article>`
   } else if (tab === 'knowledge') {
     area.innerHTML = knowledgeArticle(task)
@@ -326,7 +336,7 @@ function statement(tab) {
     area.innerHTML = `<div class="project-files">
       <div id="project-browser"></div>
       <footer><span>输入文件只读</span>
-      <a href="${repo + originals[Number(task.id)]}" target="_blank" rel="noopener">查看原项目 ${icon('ArrowUpRight', 15)}</a></footer>
+      <a href="${scriptTask(task) ? task.docs : repo + originals[Number(task.id)]}" target="_blank" rel="noopener">${scriptTask(task) ? docLabel(task) : '查看原项目'} ${icon('ArrowUpRight', 15)}</a></footer>
     </div>`
     viewer = explorer($('#project-browser'), projectState, true)
     viewer.display(Object.entries(task.files).map(([path, text]) => ({ path, text })))
@@ -364,12 +374,12 @@ function edited(text) {
 }
 $('#reset').onclick = () => {
   replaceText(task.starter)
-  toast('已恢复初始配置，可撤销')
+  toast('已恢复初始模板，可撤销')
 }
 $('#copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText(currentText())
-    toast('已复制配置')
+    toast('已复制代码')
   } catch {
     editor.focus()
     editor.dispatch({ selection: { anchor: 0, head: editor.state.doc.length } })
@@ -382,6 +392,12 @@ $('#expand').onclick = () => {
   $('#expand').title = full ? '还原布局' : '展开编辑器'
   $('#expand').setAttribute('aria-label', $('#expand').title)
   editor.requestMeasure()
+}
+
+function buildLog() {
+  return result.logs?.length
+    ? `<details class="build-log" open><summary>${icon('ChevronDown', 15)} 运行日志</summary><pre>${escape(result.logs.join('\n'))}</pre></details>`
+    : ''
 }
 
 function showResults(tab) {
@@ -399,9 +415,21 @@ function showResults(tab) {
       area.innerHTML = '<div class="empty">已取消，点击运行可重新构建。</div>'
     }
   } else if (result?.error) {
-    area.innerHTML = `<div class="error"><strong>${icon('CircleAlert')} 无法构建</strong><p>${escape(result.error)}</p></div>`
+    const line = scriptTask(task) && Number(result.error.match(/^第 (\d+) 行/)?.[1])
+    const jump = line && line <= editor.state.doc.lines
+    area.innerHTML = `<div class="error"><strong>${icon('CircleAlert')} 无法构建</strong><p>${escape(result.error)}</p>
+    ${jump ? '<button class="simple" id="locate">定位到出错行</button>' : ''}${buildLog()}</div>`
+    if (jump)
+      $('#locate').onclick = () => {
+        const at = editor.state.doc.line(line).from
+        editor.dispatch({
+          selection: { anchor: at },
+          effects: EditorView.scrollIntoView(at, { y: 'center' }),
+        })
+        editor.focus()
+      }
   } else if (!result) {
-    area.innerHTML = `<div class="empty">${icon('Play')}配置已修改，运行后查看${tab === 'artifacts' ? '构建产物' : '检查结果'}</div>`
+    area.innerHTML = `<div class="empty">${icon('Play')}代码已修改，运行后查看${tab === 'artifacts' ? '构建产物' : '检查结果'}</div>`
   } else if (tab === 'results') {
     const count = result.checks.filter((r) => r.pass).length
     const total = result.checks.length
@@ -423,7 +451,8 @@ function showResults(tab) {
         <span class="flag">${pass ? '通过' : '未通过'}</span>
       </div>`,
         )
-        .join('')}</div>`
+        .join('')}
+        ${buildLog()}</div>`
     if (submitted) $('#continue').onclick = () => (nextTask ? (location.hash = nextTask.id) : library())
   } else {
     area.innerHTML = `<div class="outputs">
@@ -607,7 +636,10 @@ function loadTask(next, tab = 'question', showArtifacts = false) {
   artifactState = {}
   const text = migrateDraft(data.drafts[taskKey(task)] ?? task.starter)
   $('#modified').hidden = text === task.starter
-  editor.setState(editorState(text, edited))
+  const label = scriptTask(task) ? 'JavaScript 源码' : '构建配置'
+  $('#copy').title = '复制' + label
+  $('#copy').setAttribute('aria-label', $('#copy').title)
+  editor.setState(editorState(text, edited, label))
   progress()
   statement(tab)
   run(false, showArtifacts ? 'artifacts' : 'results')

@@ -301,6 +301,7 @@ h1 span {
   font-variant-numeric: tabular-nums;
 }
 .tags {
+  flex-wrap: wrap;
   margin: 12px 0 19px;
 }
 .tag {
@@ -1830,4 +1831,30 @@ pre {
   .code-foot #engine {
     display: none;
   }
+}
+
+#locate {
+  margin-top: 10px;
+  color: var(--primary);
+  font-size: 13px;
+}
+.tag.script-tag {
+  color: var(--primary);
+  background: var(--soft);
+}
+.build-log {
+  border: 0;
+}
+.build-log summary {
+  height: 34px;
+  font-size: 13px;
+}
+.build-log pre {
+  padding: 10px 12px;
+  background: var(--sub);
+  border-radius: 7px;
+  font: 12px/1.6 var(--mono);
+  color: var(--body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

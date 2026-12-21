@@ -54,6 +54,14 @@ async function load(engine) {
   throw Error('当前环境无法运行此打包器。')
 }
 
+async function initScripts() {
+  const [{ makeScriptRunner }, helpers] = await Promise.all([
+    import('./script-runner.js'),
+    decompress(__GUEST_GZIP__).then((stream) => new Response(stream).text()),
+  ])
+  return makeScriptRunner(helpers)
+}
+
 const basics = {
   esbuild: runEsbuild,
   webpack: runWebpack,
@@ -67,19 +75,33 @@ const exerciseGroups = { modern: runModern, runtime: runRuntime, advanced: runAd
 self.onmessage = async ({ data: { task, source } }) => {
   let loading = false
   try {
-    const config = parseConfig(source)
+    const scripts = task.group === 'scripts'
+    const config = scripts ? source : parseConfig(source)
     const { engine } = task
     if (!runners.has(engine)) {
       loading = true
       runners.set(engine, await load(engine))
       loading = false
     }
+    if (scripts && !runners.has('scripts')) {
+      loading = true
+      runners.set('scripts', await initScripts())
+      loading = false
+    }
     self.postMessage({ phase: 'building' })
     const start = performance.now()
-    const run = task.group === 'basics' ? basics[engine] : exerciseGroups[task.group]
+    const run = scripts
+      ? runners.get('scripts')
+      : task.group === 'basics'
+        ? basics[engine]
+        : exerciseGroups[task.group]
     const result = await run(runners.get(engine), task, config)
     self.postMessage({ ...result, elapsed: Math.round(performance.now() - start) })
   } catch (error) {
-    self.postMessage({ error: error.errors?.[0]?.text || error.message || String(error), restart: loading })
+    self.postMessage({
+      error: error.errors?.[0]?.text || error.message || String(error),
+      restart: loading,
+      logs: error.logs,
+    })
   }
 }

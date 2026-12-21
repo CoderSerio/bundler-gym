@@ -7,7 +7,10 @@ const page = read('index.html')
   .replace(/<link rel="stylesheet"[^>]* href="([^"]+)">/, (_, path) => '<style>' + read(path) + '</style>')
   .replace(
     /<script type="module"[^>]* src="([^"]+)"><\/script>/,
-    (_, path) => '<script type="module">' + read(path).replaceAll(/<\/script/gi, '<\\/script') + '</script>',
+    // HTML's script tokenizer can pair Acorn's comment regex with a later
+    // <script> example in the lessons and swallow the document's closing tag.
+    (_, path) =>
+      '<script type="module">' + read(path).replaceAll(/<(?=!--|\/?script\b)/gi, '\\x3c') + '</script>',
   )
 if (!page.includes('<style>') || !page.includes('<script type="module">'))
   throw Error('Missing inline app or styles')

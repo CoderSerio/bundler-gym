@@ -1,6 +1,6 @@
 # Bundler Gym Playground
 
-题库有 12 道题，在线版共 28 种练习组合。选一道题，阅读目标，修改配置，再用真实的打包产物检查答案。首次打开默认展示 01 缓存题。通过左上角的题库可从 00 开始。
+题库有 15 道题，在线版共 34 种练习组合。选一道题，阅读目标，修改配置，再用真实的打包产物检查答案。首次打开默认展示 01 缓存题。通过左上角的题库可从 00 开始。
 
 ## 直接体验
 
@@ -14,7 +14,7 @@
 - 点文件查看带行号的只读代码，点文件夹展开或折叠。也可以用上下方向键选择、左右方向键展开或折叠，按回车打开文件。
 - 点击「运行」或按 ⌘ / Ctrl + Enter 预览检查结果。在「构建产物」切换轮次时，左侧正在查看的源码保持不动。修改配置后需要重新构建才会显示产物。
 - 「提交判题」会重新运行检查，通过后记录进度。全部操作在本机完成。浏览器按自己的存储规则保存草稿和进度，移动文件或更换浏览器可能看不到原存档。
-- 编辑器只接受 JSON5 配置对象，可用单引号、注释和尾逗号。每题可用字段见右上角的使用说明。无需写 export default，不支持任意 JS、插件、外部 npm 安装或网络导入。页面不会执行生成的业务脚本。
+- 00 到 11 题填写 JSON5 配置对象，可以写单引号、注释和尾逗号。12 到 14 题编写 JavaScript，用 `export default` 导出插件类或配置函数。右上角的使用说明会列出当前题目的常用接口。页面不会执行生成的业务脚本。
 
 ## 题目与打包器
 
@@ -32,10 +32,20 @@
 | 09 模块联邦 | webpack、Rspack | 配置发布端的远程入口、容器名称和公开组件 |
 | 10 依赖治理 | webpack、Rspack | 通过模块别名断开循环并替换未声明的依赖 |
 | 11 文案清单 | webpack、Rspack | 通过编译期常量排除调试分支，核对正式脚本和插件生成的清单 |
+| [12 手写插件](https://coderserio.github.io/bundler-gym/#12) | webpack、Rspack | 通过构造参数接收清单名，按本次构建的脚本和样式表生成文件列表 |
+| [13 解析 AST](https://coderserio.github.io/bundler-gym/#13) | webpack、Rspack | 用 Acorn 遍历调用表达式，从多个分包提取翻译键，去重并排序 |
+| [14 修改已有插件](https://coderserio.github.io/bundler-gym/#14) | webpack、Rspack | 用 rspack-chain 区分开发与生产环境，调整文件名并保留插件前缀选项 |
 
 在线版按需加载打包器。[Rolldown](https://www.npmjs.com/package/@rolldown/browser) 和 [Rspack](https://rspack.rs/api/javascript-api/browser) 使用多线程 WASM，需要跨源隔离。GitHub Pages 首次选择这两者之一时，页面会注册限定在本站路径下的 Service Worker 并自动刷新一次。它只为站内页面和 Worker 脚本补充响应头，不缓存代码。若浏览器限制了 Service Worker，请在独立标签页打开在线版或使用本地开发服务器。
 
-直接打开离线 HTML 可用 esbuild、Rollup 和 webpack，共 15 种组合，覆盖全部 12 道题。浏览器无法在这个文件中开启多线程，因此 Rolldown 和 Rspack 会显示为不可选。
+直接打开离线 HTML 可用 esbuild、Rollup 和 webpack，共 18 种组合，覆盖全部 15 道题。浏览器无法在这个文件中开启多线程，因此 Rolldown 和 Rspack 会显示为不可选。
+
+## 手写插件
+
+- 第 12 题从 `constructor(options)` 和 `apply(compiler)` 开始，支持 `thisCompilation` 和 `processAssets` 的同步 `tap`。练习会把钩子绑定到真实编译过程，将当前产物的名称和文本复制到插件运行环境。可以通过 `compilation.getAssets()` 或回调的 `assets` 读取它们，用 `RawSource` 和 `emitAsset` 新增一份 JSON 清单。
+- 第 13 题沿用上述接口，编辑器中可直接使用 `acorn.parse` 和 `walk.simple`。第二轮更换标题并异步加载支付模块。打开「构建产物」即可核对异步分包及清单。
+- 第 14 题使用真实的 [rspack-chain](https://github.com/rstackjs/rspack-chain)，提供 [Rsbuild 的 bundlerChain 回调](https://rsbuild.rs/config/tools/bundler-chain)中的同步配置和 `isProd`。题目已注册文案插件，只将校验后的脚本名、清单名和筛选前缀用于实际打包，不启动完整的 Rsbuild 项目。
+- 每轮构建在独立的 [QuickJS](https://github.com/justjake/quickjs-emscripten) 上下文中执行提交的代码。通过 `console.log` 可以在判题结果中查看参数。每次同步回调限时约一秒，每个上下文限制 16 MiB 内存，不支持访问浏览器、网络、外部模块或任意编译器接口。题目的辅助代码和 QuickJS 在进入这类题目后按需加载。
 
 ## 从源码构建
 
@@ -67,7 +77,7 @@ npm run preview
 
 - 00 至 02 从旧项目读取源码。Rollup 的 02 使用等效 ES 模块替代原 CommonJS 示例，保留初始化日志。Rollup、Rolldown 的练习用内置插件把 CSS 作为独立资源输出。03 用模拟 ESM 包 tiny-format 表达拆包与缓存问题。
 - 04 至 11 用精简的内存项目练习原关卡的核心配置。05 对比 webpack 与 Rspack 的样式路径和调试精度。06 练习双格式发布，不生成类型声明。07 可选 Rolldown 内置的 Oxc 或 esbuild。08 只检查服务端构建，09 只构建模块联邦发布端。10 使用本地替代模块，11 由预装插件收集固定字符串文案。
-- `webpack-browser.mjs` 预打包 webpack，提供内存文件系统和所需的 Node.js 接口。每题限制可用字段，不接受自定义 loader 和插件。
+- `webpack-browser.mjs` 预打包 webpack，提供内存文件系统和所需的 Node.js 接口。题目只开放指定的配置字段或插件接口，不支持安装第三方 loader 或插件。
 - 判题在浏览器的 Web Worker 内运行。切换打包器、切题或编辑配置会取消正在进行的任务，引擎加载最长等待 180 秒，调用构建接口后单独计时 60 秒。已加载的引擎在当前 Worker 内复用。输出目录是内存中的虚拟路径。题解、判定逻辑和存档都在客户端，不适合作为可信比赛排名或考试评分依据。
 
 ## 继续开发

@@ -22,7 +22,7 @@ const colors = HighlightStyle.define([
   { tag: [tags.brace, tags.squareBracket], color: 'var(--syntax-brace)' },
 ])
 
-export function editorState(doc, onChange) {
+export function editorState(doc, onChange, label) {
   return EditorState.create({
     doc,
     extensions: [
@@ -31,7 +31,7 @@ export function editorState(doc, onChange) {
       javascript(),
       syntaxHighlighting(colors),
       EditorState.tabSize.of(2),
-      EditorView.contentAttributes.of({ 'aria-label': '构建配置', spellcheck: 'false' }),
+      EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: 'false' }),
       bracketMatching(),
       closeBrackets(),
       indentOnInput(),

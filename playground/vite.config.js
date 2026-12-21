@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { buildWebpackBrowser } from './webpack-browser.mjs'
+import { buildPluginGuest } from './plugin-guest.mjs'
 import { readCases } from './fixtures.mjs'
 
 const read = (path) => readFileSync(path, 'utf8')
@@ -58,6 +59,7 @@ export default defineConfig(async ({ mode }) => {
     },
     define: {
       __ESBUILD_GZIP__: compressed('esbuild', readFileSync('node_modules/esbuild-wasm/esbuild.wasm')),
+      __GUEST_GZIP__: compressed('plugin-helpers', await buildPluginGuest()),
       __WEBPACK_GZIP__: compressed('webpack', await buildWebpackBrowser()),
     },
     worker: { format: offline ? 'iife' : 'es' },
