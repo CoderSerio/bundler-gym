@@ -8,7 +8,7 @@ import { runRspack } from './rspack-case.js'
 import { runWebpack } from './webpack-case.js'
 import { parseConfig } from './config.js'
 
-let ready, webpackReady
+const runners = new Map()
 async function decompress(url) {
   const response = await fetch(url)
   if (!response.ok) throw Error('无法加载打包器，请检查网络连接后重试。')
@@ -34,33 +34,49 @@ async function initWasm() {
   await initialize({ wasmModule, worker: false })
 }
 
-async function compile(task, config) {
-  if (task.engine === 'esbuild') {
-    await (ready ??= initWasm())
-    return runEsbuild(build, task, config)
+// Keep completed imports alive across language changes. The worker handles one
+// build at a time, and each compilation still gets its own inputs and outputs.
+async function load(engine) {
+  if (engine === 'esbuild') {
+    await initWasm()
+    return (task, config) => runEsbuild(build, task, config)
   }
-  if (task.engine === 'webpack') return runWebpack(await (webpackReady ??= initWebpack()), task, config)
-  if (task.engine === 'Rollup') {
-    return task.id === '03' ? runVendor(rollup, config) : runRollup(rollup, task, config)
+  if (engine === 'webpack') {
+    const webpack = await initWebpack()
+    return (task, config) => runWebpack(webpack, task, config)
   }
-  // Download only the selected compiler. Do not include threaded binaries in file:// builds.
+  if (engine === 'Rollup') {
+    return (task, config) => (task.id === '03' ? runVendor(rollup, config) : runRollup(rollup, task, config))
+  }
+  // Threaded WASM packages are unavailable in a file:// build.
   if (import.meta.env.MODE !== 'offline') {
-    if (task.engine === 'Rolldown') {
+    if (engine === 'Rolldown') {
       const { rolldown } = await import('@rolldown/browser')
-      return runRolldown(rolldown, task, config)
+      return (task, config) => runRolldown(rolldown, task, config)
     }
-    if (task.engine === 'Rspack') return runRspack(await import('@rspack/browser'), task, config)
+    if (engine === 'Rspack') {
+      const rspack = await import('@rspack/browser')
+      return (task, config) => runRspack(rspack, task, config)
+    }
   }
   throw Error('当前环境无法运行此打包器。')
 }
 
 self.onmessage = async ({ data: { task, source } }) => {
+  let loading = false
   try {
     const config = parseConfig(source)
+    const { engine } = task
+    if (!runners.has(engine)) {
+      loading = true
+      runners.set(engine, await load(engine))
+      loading = false
+    }
+    self.postMessage({ phase: 'building' })
     const start = performance.now()
-    const result = await compile(task, config)
+    const result = await runners.get(engine)(task, config)
     self.postMessage({ ...result, elapsed: Math.round(performance.now() - start) })
   } catch (error) {
-    self.postMessage({ error: error.errors?.[0]?.text || error.message || String(error) })
+    self.postMessage({ error: error.errors?.[0]?.text || error.message || String(error), restart: loading })
   }
 }

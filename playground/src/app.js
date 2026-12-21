@@ -396,7 +396,12 @@ function showResults(tab) {
   area.scrollTop = 0
   $('#timing').innerHTML = result?.builds ? `${icon('Timer', 15)} ${result.elapsed} ms` : ''
   if (running) {
-    area.innerHTML = `<div class="empty">${icon('LoaderCircle', 20)} 正在用 ${task.engine} 构建…</div>`
+    const message = running === 'loading' ? `正在加载 ${task.engine}…` : `正在用 ${task.engine} 构建…`
+    area.innerHTML = `<div class="empty">${icon('LoaderCircle', 20)}${message}<button class="simple" id="cancel">取消</button></div>`
+    $('#cancel').onclick = () => {
+      cancel()
+      area.innerHTML = '<div class="empty">已取消，点击运行可重新构建。</div>'
+    }
   } else if (result?.error) {
     area.innerHTML = `<div class="error"><strong>${icon('CircleAlert')} 无法构建</strong><p>${escape(result.error)}</p></div>`
   } else if (!result) {
@@ -448,7 +453,7 @@ $('#result-tabs').onclick = (e) => {
 }
 function busy(state) {
   running = state
-  $('#run').disabled = $('#submit').disabled = state
+  $('#run').disabled = $('#submit').disabled = Boolean(state)
 }
 function cancel() {
   generation++
@@ -462,7 +467,7 @@ function run(submitted = false, tab = 'results') {
   const source = currentText()
   const current = ++generation
   if (document.body.classList.contains('expanded')) $('#expand').click()
-  busy(true)
+  busy('loading')
   result = null
   buildIndex = 0
   showResults(tab)
@@ -471,7 +476,7 @@ function run(submitted = false, tab = 'results') {
     clearTimeout(timeout)
     busy(false)
     result = { ...response, source, submitted }
-    if (response.error) cancel()
+    if (response.restart) cancel()
     if (submitted && response.checks?.every((check) => check.pass)) {
       if (!passed(task)) data.solved.push(taskKey(task))
       progress()
@@ -482,13 +487,26 @@ function run(submitted = false, tab = 'results') {
   }
   try {
     worker ??= new GymWorker()
-    worker.onmessage = (event) => finish(event.data)
+    worker.onmessage = ({ data }) => {
+      if (generation !== current || !running) return
+      if (data.phase !== 'building') return finish(data)
+      clearTimeout(timeout)
+      busy('building')
+      showResults($('#result-tabs [aria-pressed=true]').dataset.tab)
+      timeout = setTimeout(
+        () => finish({ error: '构建超过 60 秒。请检查配置后重试。', restart: true }),
+        60000,
+      )
+    }
     worker.onerror = (event) =>
-      finish({ error: event.message || '无法启动 Web Worker，请使用支持 WebAssembly 的现代浏览器。' })
-    timeout = setTimeout(() => finish({ error: '构建超过 60 秒。请检查网络连接与配置后重试。' }), 60000)
+      finish({
+        error: event.message || '无法启动 Web Worker，请使用支持 WebAssembly 的现代浏览器。',
+        restart: true,
+      })
+    timeout = setTimeout(() => finish({ error: '打包器加载超时，请检查网络后重试。', restart: true }), 180000)
     worker.postMessage({ task, source })
   } catch (error) {
-    finish({ error: error.message })
+    finish({ error: error.message, restart: true })
   }
 }
 $('#run').onclick = () => run()
@@ -571,7 +589,7 @@ function switchLanguage(next, tab, showArtifacts) {
   loadTask(next, tab, showArtifacts)
 }
 function loadTask(next, tab = 'question', showArtifacts = false) {
-  if (running || task?.engine !== next.engine) cancel()
+  if (running) cancel()
   $('#toast').hidden = true
   if (task?.id !== next.id || !Object.hasOwn(next.files, projectState.path)) projectState = { path: entry }
   task = next
