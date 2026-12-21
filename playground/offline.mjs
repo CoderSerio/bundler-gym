@@ -1,0 +1,14 @@
+// The offline Vite build already embeds the worker, both WASM modules and the font.
+// Inline the remaining module and stylesheet so the page opens directly via file://.
+import { readFileSync, writeFileSync } from 'node:fs'
+
+const read = (name) => readFileSync('dist/offline/' + name, 'utf8')
+const page = read('index.html')
+  .replace(/<link rel="stylesheet"[^>]* href="([^"]+)">/, (_, path) => '<style>' + read(path) + '</style>')
+  .replace(
+    /<script type="module"[^>]* src="([^"]+)"><\/script>/,
+    (_, path) => '<script type="module">' + read(path).replaceAll(/<\/script/gi, '<\\/script') + '</script>',
+  )
+if (!page.includes('<style>') || !page.includes('<script type="module">'))
+  throw Error('Missing inline app or styles')
+writeFileSync('dist/offline/Bundler-Gym.html', page)

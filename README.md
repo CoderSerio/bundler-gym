@@ -7,6 +7,10 @@
 面向架构新人到进阶的构建教学项目，覆盖 webpack/rollup 与 Rspack/SWC/OXC 等新兴工具。
 每章节提供反例、待填模板与参考解法，用于练习诊断配置与优化能力。
 
+**[打开在线练习](https://coderserio.github.io/bundler-gym/)** · [本地运行与构建](playground/README.md)
+
+前四关有了浏览器版本。可以先读「相关知识」，再修改 esbuild 或 Rollup 配置，对照构建产物检查结果。
+
 ## 目录结构
 - `cases/01-basic` … `08-ssr-bundle(optional)`: 练习场景
 - `cases/*/docs/`: 知识点说明、任务练习、参考答案
