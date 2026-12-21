@@ -1,8 +1,8 @@
 import { build } from 'esbuild'
 import { defineEnv } from 'unenv'
 
-// Prebundle the real webpack compiler for a browser worker. Only the cache exercise's
-// built-in JS and CSS modules are supported. No watch mode, external loaders or minifiers.
+// Prebundle the real webpack compiler for a browser worker. The playground uses
+// built-in JS and CSS modules without watch mode, external loaders or minifiers.
 export async function buildWebpackBrowser() {
   const { env } = defineEnv({ nodeCompat: true, resolve: true })
   const resolveDir = process.cwd()

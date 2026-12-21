@@ -37,12 +37,9 @@ import {
   ArrowDownToLine,
 } from 'lucide'
 import { EditorView, editorState, showCode } from './editor.js'
-import { esbuildCases, options } from './esbuild-cases.js'
-import { vendor } from './rollup-case.js'
-import { rollupCases } from './rollup-more.js'
-import { rolldownCases } from './rolldown-case.js'
-import { rspackCases } from './rspack-case.js'
-import { webpackCases } from './webpack-case.js'
+import { setupPanels } from './panels.js'
+import { catalog, originals } from './catalog.js'
+import { options } from './esbuild-cases.js'
 import { engineMark, engines, languageMenu, taskKey, threaded, unavailable } from './languages.js'
 import { isolated, isolationBlocker, prepareIsolation } from './isolation.js'
 import { knowledge } from './knowledge.js'
@@ -108,18 +105,10 @@ document.querySelectorAll('i[data-icon]').forEach((i) => {
   i.outerHTML = icon(i.dataset.icon)
 })
 const repo = 'https://github.com/CoderSerio/bundler-gym/tree/main/cases/'
-const originals = ['00-basic', '01-cache', '02-tree-shaking', '03-split-vendor']
 const fixtures = JSON.parse($('#fixtures').textContent)
 const versions = JSON.parse($('#versions').textContent)
-const tasks = [...esbuildCases(fixtures), vendor]
-const variants = [
-  ...tasks,
-  ...rollupCases(fixtures),
-  ...rolldownCases(fixtures),
-  ...rspackCases(fixtures),
-  ...webpackCases(fixtures),
-]
-const variant = (id, engine) => variants.find((t) => t.id === id && t.engine === engine)
+const { tasks, variants, variant } = catalog(fixtures)
+setupPanels()
 const titles = [
   ['页面脚本', '页面样式', '体积预算'],
   ['重复构建', '更新 JS', '复用 CSS'],
@@ -174,7 +163,10 @@ dialog.onclick = (e) => {
 }
 const passed = (t) => data.solved.includes(taskKey(t))
 const solved = (t) => variants.some((v) => v.id === t.id && passed(v))
-const countEngines = (id) => variants.filter((t) => t.id === id && !blocked(t.engine)).length
+function supported(id) {
+  const names = engines.filter((name) => variant(id, name) && !blocked(name))
+  return `<span class="engine-label" aria-label="可用打包器 ${names.join('、')}">${names.map(engineMark).join('')}</span>`
+}
 function progress() {
   $('#progress').innerHTML =
     `<span class="meter">${tasks.map((t) => `<i class="${solved(t) ? 'done' : ''}"></i>`).join('')}</span><span>${tasks.filter(solved).length} / ${tasks.length} 已通过</span>`
@@ -182,14 +174,17 @@ function progress() {
 function library() {
   modal(
     '练习题库',
-    `<div class="catalog">${tasks
+    `<div class="catalog-caption">共 ${tasks.length} 题<span class="spacer"></span><span class="engine-label">可用打包器</span><span class="level">难度</span></div>
+    <div class="catalog">${tasks
       .map(
         (t) => `<button data-id="${t.id}" class="${task.id === t.id ? 'current' : ''}">
-    <span class="numeric">${t.id}</span><strong>${t.title}</strong><span class="spacer"></span><span class="engine-label">${countEngines(t.id)} 种语言</span><span class="level">${t.level}</span>
+    <span class="numeric">${t.id}</span><strong>${t.title}</strong><span class="spacer"></span>${supported(t.id)}<span class="level">${t.level}</span>
     ${solved(t) ? icon('CircleCheck', 18) : icon('Circle', 18)}</button>`,
       )
-      .join('')}</div>`,
+      .join('')}</div>
+    ${import.meta.env.MODE === 'offline' ? `<div class="catalog-offline">离线版不支持 Rspack 和 Rolldown。<a href="https://coderserio.github.io/bundler-gym/#${task.id}" target="_blank" rel="noopener">打开在线版 ↗</a></div>` : ''}`,
   )
+  $('.catalog .current')?.scrollIntoView({ block: 'nearest' })
   document.querySelectorAll('.catalog button').forEach(
     (button) =>
       (button.onclick = () => {
@@ -203,8 +198,9 @@ $('#help').onclick = () => {
   modal(
     '如何练习',
     `<div class="help">
-    <p>点编辑器左上角的「语言」切换打包器。每种语言有独立草稿和通过记录，任意一种通过就能点亮这一题。灰色选项可悬停或轻触查看原因。</p>
-    <p>默认入口是 src/index.js，产物放在 output/。只需编辑和本题有关的配置。可写注释、单引号和尾逗号，不能写函数、导入语句或插件。</p>
+    <p>点编辑器左上角选择打包器。每个打包器都有独立草稿和通过记录，任选一个通过即可完成本题。悬停或轻触灰色选项可查看限制。</p>
+    <p>拖动分隔条可调整面板大小，拖动交点可同时调整两个方向。双击或按回车恢复默认，方向键可以微调。</p>
+    <p>默认入口是 src/index.js，产物放在 output/。只需编辑和本题有关的配置。可写注释、单引号和尾逗号，无需写导入语句或函数。用到插件的题目已预装插件，只需填写选项。</p>
     <p><strong>运行</strong> 会调用真实打包器并展示每项检查。左侧「项目文件」只显示输入文件。右下角的「构建产物」可以查看 output/，切换轮次对比不同版本。</p>
     <p><strong>提交判题</strong> 会重新运行全部检查，通过后记录进度。输入和产物均留在浏览器内，${persistent ? '草稿和进度保存在当前浏览器。' : '当前浏览器无法持久保存进度。'}</p>
     <p>本题可用字段</p><code>${(task.fields || options[task.id] || ['output.format', 'output.entryFileNames', 'output.chunkFileNames', 'output.manualChunks']).join(' · ')}</code>
@@ -265,7 +261,7 @@ function diagram() {
       ['JS', 'vendor.9c3d.js', 'vendor.9c3d.js'],
     ],
   }
-  const [heading, ...rows] = examples[task.id]
+  const [heading, ...rows] = task.diagram ?? examples[task.id]
   return `<figure><div class="diagram">
     <small>${heading[0]}</small><span></span><small>${heading[1]}</small>
     ${rows
@@ -422,7 +418,7 @@ function showResults(tab) {
         .map(
           ({ pass, detail }, index) => `<div class="checkrow ${pass ? 'pass' : 'fail'}">
         <span class="verdict">${icon(pass ? 'Check' : 'X', 13)}</span>
-        <strong>${titles[Number(task.id)][index]}</strong>
+        <strong>${(task.titles ?? titles[Number(task.id)])[index]}</strong>
         <span class="detail">${escape(detail)}</span>
         <span class="flag">${pass ? '通过' : '未通过'}</span>
       </div>`,
@@ -534,7 +530,7 @@ try {
 } catch {
   resume = null
 }
-const isolationError = resume && !isolated ? '浏览器未能启用多线程，请在独立标签页打开或换用其他语言。' : ''
+const isolationError = resume && !isolated ? '浏览器未能启用多线程，请在独立标签页打开或换用其他打包器。' : ''
 const blocked = (engine) => {
   if (!threaded(engine)) return ''
   return (
@@ -604,7 +600,7 @@ function loadTask(next, tab = 'question', showArtifacts = false) {
   }
   document.title = task.title + ' · Bundler Gym'
   picker.update(task.engine)
-  $('#filename').textContent = task.engine.toLowerCase() + '.config.json5'
+  $('#filename').textContent = task.filename ?? task.engine.toLowerCase() + '.config.json5'
   $('#engine').innerHTML =
     `<i></i>${task.engine} ${versions[task.engine]}<span>${task.engine === 'webpack' ? 'JS' : 'WASM'}</span>`
   artifactState = {}
@@ -617,7 +613,8 @@ function loadTask(next, tab = 'question', showArtifacts = false) {
 }
 function openTask() {
   const base = tasks.find((t) => t.id === location.hash.slice(1)) || tasks[1]
-  const choice = variant(base.id, data.engines?.[base.id] ?? task?.engine)
+  const preferred = data.engines?.[base.id] ?? task?.engine
+  const choice = variant(base.id, preferred ?? (base.id === '05' ? 'Rspack' : base.engine))
   loadTask(choice && (!threaded(choice.engine) || isolated) ? choice : base)
 }
 window.addEventListener('hashchange', openTask)

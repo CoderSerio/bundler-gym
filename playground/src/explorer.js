@@ -16,10 +16,10 @@ const bytes = (file) => new TextEncoder().encode(file.text).length + ' B'
 
 function fileIcon(name) {
   const ext = name.split('.').pop()
-  if (!['js', 'cjs', 'mjs', 'css'].includes(ext)) return glyph(FileCode)
+  if (!['js', 'cjs', 'mjs', 'css', 'ts', 'tsx', 'map', 'json'].includes(ext)) return glyph(FileCode)
   const badge = document.createElement('span')
   badge.className = 'file-icon ' + ext
-  badge.textContent = ext.toUpperCase()
+  badge.textContent = ext === 'json' ? '{}' : ext.toUpperCase()
   badge.setAttribute('aria-hidden', 'true')
   return badge
 }

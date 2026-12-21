@@ -55,7 +55,9 @@ export function showCode(parent, doc, path) {
       EditorState.readOnly.of(true),
       EditorView.lineWrapping,
       ...(path ? [lineNumbers(), EditorView.contentAttributes.of({ 'aria-label': path + '，只读' })] : []),
-      path?.endsWith('.css') ? css() : javascript(),
+      path?.endsWith('.css')
+        ? css()
+        : javascript({ typescript: /\.tsx?$/.test(path), jsx: /\.[jt]sx$/.test(path) }),
       syntaxHighlighting(colors),
     ],
   })

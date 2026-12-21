@@ -6,6 +6,9 @@ import { runRollup } from './rollup-more.js'
 import { runRolldown } from './rolldown-case.js'
 import { runRspack } from './rspack-case.js'
 import { runWebpack } from './webpack-case.js'
+import { runModern } from './modern-cases.js'
+import { runRuntime } from './runtime-cases.js'
+import { runAdvanced } from './advanced-cases.js'
 import { parseConfig } from './config.js'
 
 const runners = new Map()
@@ -34,33 +37,32 @@ async function initWasm() {
   await initialize({ wasmModule, worker: false })
 }
 
-// Keep completed imports alive across language changes. The worker handles one
+// Keep completed imports alive across bundler changes. The worker handles one
 // build at a time, and each compilation still gets its own inputs and outputs.
 async function load(engine) {
   if (engine === 'esbuild') {
     await initWasm()
-    return (task, config) => runEsbuild(build, task, config)
+    return build
   }
-  if (engine === 'webpack') {
-    const webpack = await initWebpack()
-    return (task, config) => runWebpack(webpack, task, config)
-  }
-  if (engine === 'Rollup') {
-    return (task, config) => (task.id === '03' ? runVendor(rollup, config) : runRollup(rollup, task, config))
-  }
+  if (engine === 'webpack') return initWebpack()
+  if (engine === 'Rollup') return rollup
   // Threaded WASM packages are unavailable in a file:// build.
   if (import.meta.env.MODE !== 'offline') {
-    if (engine === 'Rolldown') {
-      const { rolldown } = await import('@rolldown/browser')
-      return (task, config) => runRolldown(rolldown, task, config)
-    }
-    if (engine === 'Rspack') {
-      const rspack = await import('@rspack/browser')
-      return (task, config) => runRspack(rspack, task, config)
-    }
+    if (engine === 'Rolldown') return (await import('@rolldown/browser')).rolldown
+    if (engine === 'Rspack') return import('@rspack/browser')
   }
   throw Error('当前环境无法运行此打包器。')
 }
+
+const basics = {
+  esbuild: runEsbuild,
+  webpack: runWebpack,
+  Rollup: (engine, task, config) =>
+    task.id === '03' ? runVendor(engine, config) : runRollup(engine, task, config),
+  Rolldown: runRolldown,
+  Rspack: runRspack,
+}
+const exerciseGroups = { modern: runModern, runtime: runRuntime, advanced: runAdvanced }
 
 self.onmessage = async ({ data: { task, source } }) => {
   let loading = false
@@ -74,7 +76,8 @@ self.onmessage = async ({ data: { task, source } }) => {
     }
     self.postMessage({ phase: 'building' })
     const start = performance.now()
-    const result = await runners.get(engine)(task, config)
+    const run = task.group === 'basics' ? basics[engine] : exerciseGroups[task.group]
+    const result = await run(runners.get(engine), task, config)
     self.postMessage({ ...result, elapsed: Math.round(performance.now() - start) })
   } catch (error) {
     self.postMessage({ error: error.errors?.[0]?.text || error.message || String(error), restart: loading })

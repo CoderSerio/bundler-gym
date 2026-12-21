@@ -1,9 +1,15 @@
+import esbuild from './logos/esbuild.svg?inline'
+import Rollup from './logos/rollup.svg?inline'
+import Rolldown from './logos/rolldown.svg?inline'
+import Rspack from './logos/rspack.svg?inline'
+import webpack from './logos/webpack.svg?inline'
+
+const logos = { esbuild, Rollup, Rolldown, Rspack, webpack }
 export const engines = ['esbuild', 'Rollup', 'Rolldown', 'Rspack', 'webpack']
 export const threaded = (engine) => engine === 'Rolldown' || engine === 'Rspack'
 
-const symbols = { esbuild: '»', Rollup: 'R', Rolldown: '↓', Rspack: 'R', webpack: 'W' }
 export function engineMark(engine) {
-  return `<b aria-hidden="true" class="mark ${engine.toLowerCase()}">${symbols[engine]}</b>`
+  return `<img class="mark" src="${logos[engine]}" alt="" title="${engine}" width="18" height="18">`
 }
 
 // Keep the original four keys so existing drafts and completed exercises survive the upgrade.
@@ -15,7 +21,17 @@ export function unavailable(id, engine) {
   if (id === '03' && engine === 'esbuild') return '这题要手动拆出第三方依赖，esbuild 没有对应的手动分组配置。'
   if (id === '03') return '这题要检查依赖分包，当前还没有适配 ' + engine + ' 的分包规则。'
   if (id === '02') return '这题要核对函数和初始化日志，当前还没有适配 ' + engine + ' 的优化结果。'
-  return '这题还没有适配 ' + engine + ' 的配置和判题规则。'
+  const topics = {
+    '04': '单独提取运行时代码',
+    '05': '从 webpack 迁移到 Rspack',
+    '06': '同时发布两种模块格式',
+    '07': '编译 TSX 并生成源码映射',
+    '08': '为服务端保留外部依赖',
+    '09': '通过模块联邦暴露远程模块',
+    10: '用模块别名消除循环依赖',
+    11: '用编译期常量和插件处理产物',
+  }
+  return `本题练习${topics[id]}，暂未提供 ${engine} 版本。`
 }
 
 export function languageMenu({ icon, choices, select }) {
@@ -27,7 +43,7 @@ export function languageMenu({ icon, choices, select }) {
   const explain = (button) => {
     const reason = button?.dataset.reason
     hint.textContent =
-      reason || button?.dataset.note || '会两种配置就算双语人才。每种语言的草稿都会单独保存。'
+      reason || button?.dataset.note || '切换打包器会保留草稿和通过记录。不同打包器的配置分开保存。'
     hint.classList.toggle('locked', Boolean(reason))
   }
   function position() {
@@ -113,8 +129,8 @@ export function languageMenu({ icon, choices, select }) {
   return {
     update(engine) {
       close()
-      trigger.innerHTML = `<span>语言</span>${engineMark(engine)}${engine}${icon('ChevronDown', 14)}`
-      trigger.setAttribute('aria-label', '切换语言，当前为 ' + engine)
+      trigger.innerHTML = `<span>打包器</span>${engineMark(engine)}${engine}${icon('ChevronDown', 14)}`
+      trigger.setAttribute('aria-label', '切换打包器，当前为 ' + engine)
     },
   }
 }

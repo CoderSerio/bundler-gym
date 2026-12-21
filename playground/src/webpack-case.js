@@ -29,7 +29,7 @@ export function webpackCases(sources) {
 }
 
 export async function runWebpack({ webpack, volume }, task, config) {
-  if (task.id !== '01') throw Error('webpack 目前仅支持内容哈希题。')
+  if (task.id !== '01') throw Error('该判题器只处理第 01 题的缓存配置。')
   return runCompiler(webpack, volume, task, config, {
     target: 'web',
     experiments: { css: true },

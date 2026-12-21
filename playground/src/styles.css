@@ -214,7 +214,7 @@ header {
   gap: 3px;
 }
 .meter i {
-  width: 17px;
+  width: clamp(7px, 0.9vw, 14px);
   height: 5px;
   background: var(--line);
   border-radius: 3px;
@@ -327,26 +327,6 @@ h1 span {
   border-radius: 100%;
   background: currentColor;
 }
-.esbuild,
-.rollup {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 15px;
-  width: 15px;
-  font: 800 16px/1 Arial;
-  background: #ffcd38;
-  color: #22263a;
-  border-radius: 50%;
-  padding-bottom: 2px;
-}
-.rollup {
-  background: #f34448;
-  color: white;
-  font-size: 11px;
-  padding: 0;
-  border-radius: 4px;
-}
 .passed {
   color: var(--pass);
   font-weight: 600;
@@ -382,7 +362,7 @@ figure {
 }
 .diagram {
   display: grid;
-  grid-template-columns: 1fr 13% 1fr;
+  grid-template-columns: minmax(0, 1fr) 11% minmax(0, 1fr);
   row-gap: 9px;
   align-items: center;
 }
@@ -403,7 +383,9 @@ figure {
   font: 500 clamp(11px, 0.94vw, 14px)/1.4 var(--mono);
   letter-spacing: -0.28px;
   box-shadow: 0 1px 2px #14172e08;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  text-align: center;
 }
 .artifact em {
   color: var(--primary);
@@ -832,9 +814,49 @@ dialog::backdrop {
 }
 .catalog button {
   width: 100%;
-  padding: 14px 12px;
+  padding: 10px 12px;
   border-radius: 9px;
   gap: 15px;
+}
+dialog:has(.catalog) {
+  width: min(610px, 95vw);
+  overflow: hidden;
+}
+dialog:has(.catalog) #popup {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(85dvh - 2px);
+}
+.catalog {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.catalog-caption,
+.catalog-offline {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px 12px 8px;
+  gap: 15px;
+}
+.catalog-offline {
+  margin-top: 6px;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding-bottom: 0;
+}
+.catalog-offline a {
+  color: var(--primary);
+  white-space: nowrap;
+}
+.catalog-caption .level,
+.catalog button .level {
+  min-width: 2em;
+}
+.catalog-caption .level {
+  padding-right: 33px;
 }
 .catalog button:hover {
   background: var(--hover);
@@ -845,6 +867,7 @@ dialog::backdrop {
   color: var(--primary);
 }
 .catalog strong {
+  text-align: left;
   font-size: 15px;
   font-weight: 550;
 }
@@ -865,7 +888,7 @@ dialog::backdrop {
 }
 .engine-label {
   font-size: 13px;
-  width: 78px;
+  width: 135px;
   color: var(--body);
 }
 .help p,
@@ -1226,16 +1249,31 @@ pre {
     font-size: 11px;
     gap: 3px;
   }
-  .catalog button {
-    padding: 12px 6px;
-    gap: 10px;
-  }
   .catalog strong {
     font-size: 14px;
   }
   .level,
-  .engine-label {
+  .catalog-caption {
     display: none;
+  }
+  .catalog button {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) 22px;
+    gap: 5px 8px;
+    padding: 9px 7px;
+  }
+  .catalog button .spacer {
+    display: none;
+  }
+  .catalog button .engine-label {
+    grid-area: 2 / 2;
+  }
+  .catalog .mark {
+    width: 15px;
+    height: 15px;
+  }
+  .catalog button svg {
+    grid-area: 1 / 3 / 3;
   }
   #popup {
     padding: 15px;
@@ -1519,6 +1557,22 @@ pre {
   background: #ffe5a0;
   color: #755114;
 }
+.file-icon.ts,
+.file-icon.tsx {
+  background: #ddecff;
+  color: #155ead;
+  font-size: 8px;
+}
+.file-icon.map,
+.file-icon.json,
+.artifact .JSON {
+  color: #6a4aaa;
+  background: #ece5ff;
+  font-size: 8px;
+}
+.artifact .JSON {
+  width: 25px;
+}
 .file-icon.mjs,
 .file-icon.cjs {
   font-size: 8px;
@@ -1666,32 +1720,14 @@ pre {
   transform: rotate(180deg);
 }
 .mark {
-  flex-shrink: 0;
+  display: block;
+  flex: none;
+  object-fit: contain;
 }
-.rolldown,
-.rspack,
-.webpack {
-  display: inline-grid;
-  place-items: center;
-  width: 15px;
-  height: 15px;
-  border-radius: 4px;
-  font:
-    800 11px/1 Arial,
-    sans-serif;
-  background: #fb793d;
-  color: #202335;
-}
-.rolldown {
-  font-size: 13px;
-  line-height: 13px;
-  color: white;
-  background: linear-gradient(130deg, #fc9838, #d83244 78%);
-}
-.webpack {
-  background: #8dd6f9;
-  color: #185eac;
-  clip-path: polygon(50% 0, 100% 24%, 100% 76%, 50% 100%, 0 76%, 0 24%);
+.tag .mark,
+#language .mark {
+  width: 16px;
+  height: 16px;
 }
 #languages {
   position: fixed;
@@ -1739,7 +1775,6 @@ pre {
 }
 #languages button[aria-disabled='true'] .mark {
   opacity: 0.62;
-  filter: grayscale(0.45);
 }
 #languages button:hover {
   background: #363b50;
