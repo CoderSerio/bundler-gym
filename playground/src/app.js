@@ -601,6 +601,7 @@ function loadTask(next, tab = 'question', showArtifacts = false) {
   document.title = task.title + ' · Bundler Gym'
   picker.update(task.engine)
   $('#filename').textContent = task.filename ?? task.engine.toLowerCase() + '.config.json5'
+  $('#filename').title = $('#filename').textContent
   $('#engine').innerHTML =
     `<i></i>${task.engine} ${versions[task.engine]}<span>${task.engine === 'webpack' ? 'JS' : 'WASM'}</span>`
   artifactState = {}

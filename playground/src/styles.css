@@ -515,6 +515,7 @@ details p {
   gap: 3px;
 }
 .file-tab {
+  min-width: 0;
   height: 46px;
   font: 500 13px var(--mono);
   color: #e8eaf5;
@@ -525,7 +526,13 @@ details p {
   color: #e5bd70;
   stroke-width: 2.2;
 }
+#filename {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 #modified {
+  flex: none;
   height: 6px;
   width: 6px;
   background: #a695ff;
@@ -1684,7 +1691,7 @@ pre {
   }
 }
 
-/* Bundler language picker */
+/* Bundler picker */
 #language,
 #languages button {
   display: flex;
