@@ -9,7 +9,7 @@
 
 **[打开在线练习](https://coderserio.github.io/bundler-gym/)** · [本地运行与构建](playground/README.md)
 
-前四关有了浏览器版本。可以先读「相关知识」，再修改 esbuild 或 Rollup 配置，对照构建产物检查结果。
+前四关有了浏览器版本。编辑器里的「语言」指打包器。第 01 题支持 esbuild、Rollup、Rolldown、Rspack 和 webpack，可以对照输入文件和构建产物，观察同一处改动如何影响文件名。
 
 ## 目录结构
 - `cases/01-basic` … `08-ssr-bundle(optional)`: 练习场景

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="在浏览器里练习 esbuild 和 Rollup 配置。通过真实构建学习缓存、Tree Shaking 与依赖拆分。">
+  <meta name="description" content="在浏览器里切换 esbuild、Rollup、Rolldown、Rspack 和 webpack，练习打包配置。通过真实构建学习缓存、Tree Shaking 与依赖拆分。">
   <title>Bundler Gym</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./src/styles.css">
@@ -46,6 +46,7 @@
     </section>
     <section class="pane code" aria-label="配置编辑器">
       <div class="code-head">
+        <button id="language" aria-haspopup="menu" aria-expanded="false" aria-controls="languages"></button>
         <span class="file-tab"><i data-icon="Braces"></i><span id="filename"></span><span id="modified" hidden></span></span>
         <div class="spacer"></div>
         <button class="icon" id="reset" title="恢复初始配置" aria-label="恢复初始配置"><i data-icon="RotateCcw"></i></button>
@@ -70,6 +71,11 @@
       <div id="result" class="scroll" aria-live="polite"></div>
     </section>
   </main>
+  <div id="languages" hidden>
+    <div class="language-title">今天说哪种语言？</div>
+    <div role="menu" aria-label="选择打包器"></div>
+    <div id="language-hint" role="status"></div>
+  </div>
   <dialog id="dialog"><div id="popup"></div></dialog>
   <div id="toast" role="status" hidden></div>
   <!-- gym-data -->

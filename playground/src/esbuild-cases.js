@@ -1,3 +1,4 @@
+import { judgeCache, judgeTree, verdict } from './judge.js'
 import { entry, outputDir, pathNote, checkOutputDir, checkRelativePath } from './paths.js'
 
 export function esbuildCases(sources) {
@@ -160,8 +161,6 @@ function virtualFiles(files) {
   }
 }
 
-const verdict = (pass, detail) => ({ pass: Boolean(pass), detail })
-
 export async function runEsbuild(build, task, config) {
   const settings = buildOptions(task.id, config)
   const builds = []
@@ -190,7 +189,8 @@ export async function runEsbuild(build, task, config) {
   }
 
   const { files } = task
-  const { js, css, outputs, bytes } = await compile(files, '首次构建')
+  const first = await compile(files, '首次构建')
+  const { js, css, outputs, bytes } = first
   let checks
   if (task.id === '00') {
     const page = outputs['output/bundle.js']
@@ -209,37 +209,9 @@ export async function runEsbuild(build, task, config) {
       { ...files, [entry]: files[entry].replace('Build-Gym', 'Build-Gym 2.0') },
       '修改欢迎语',
     )
-    const pair = (a, b) => (a && b ? a.path + ' → ' + b.path : '未生成所需文件，请检查 bundle')
-    checks = [
-      verdict(js && css && js.path === repeat.js?.path && css.path === repeat.css?.path, pair(js, repeat.js)),
-      verdict(
-        js && changed.js && js.text !== changed.js.text && js.path !== changed.js.path,
-        pair(js, changed.js),
-      ),
-      verdict(css && css.path === changed.css?.path && css.text === changed.css.text, pair(css, changed.css)),
-    ]
+    checks = judgeCache(first, repeat, changed)
   } else {
-    const code = js?.text || ''
-    const unused = ['sub', 'heavyUnused'].filter((name) => code.includes('function ' + name + '('))
-    const log = code.includes('console.log("[legacy] side effect executed")')
-    checks = [
-      verdict(
-        code.includes('function add(') && code.includes('add(1, 2)'),
-        code.includes('function add(') ? '入口调用了 add(1, 2)' : '未打包加法模块',
-      ),
-      verdict(
-        !unused.length && code.includes('function add('),
-        !code.includes('function add(')
-          ? '请先打包工具模块'
-          : unused.length
-            ? '仍然包含 ' + unused.join('、')
-            : '未发现多余函数',
-      ),
-      verdict(
-        log && css?.text.includes('padding'),
-        !log ? '初始化日志已丢失' : css ? '日志和样式均保留' : '未生成样式表',
-      ),
-    ]
+    checks = judgeTree(first)
   }
   return { checks, builds }
 }

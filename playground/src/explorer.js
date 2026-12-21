@@ -10,14 +10,13 @@ import {
   ChevronsUpDown,
 } from 'lucide'
 import { showCode } from './editor.js'
-import { outputDir } from './paths.js'
 
 const glyph = (shape, size = 16) => createElement(shape, { width: size, height: size, 'aria-hidden': 'true' })
 const bytes = (file) => new TextEncoder().encode(file.text).length + ' B'
 
 function fileIcon(name) {
   const ext = name.split('.').pop()
-  if (!['js', 'cjs', 'css'].includes(ext)) return glyph(FileCode)
+  if (!['js', 'cjs', 'mjs', 'css'].includes(ext)) return glyph(FileCode)
   const badge = document.createElement('span')
   badge.className = 'file-icon ' + ext
   badge.textContent = ext.toUpperCase()
@@ -48,7 +47,7 @@ function hierarchy(files, folders) {
 export function explorer(parent, state, project = false) {
   parent.innerHTML = `<div class="explorer">
     <aside class="directory">
-      <div class="directory-head"><span>${project ? '资源管理器' : '输出文件'}</span><button class="icon fold"></button></div>
+      <div class="directory-head"><span>${project ? '输入文件' : '输出产物'}</span><button class="icon fold"></button></div>
       <div class="tree" role="tree" aria-label="${project ? '项目文件' : '构建产物'}"></div>
     </aside>
     <div class="reader">
@@ -78,7 +77,7 @@ export function explorer(parent, state, project = false) {
   }
   layout()
 
-  let view, current, roots, label, entries
+  let view, current, roots, entries
   let rows = []
   const folders = new Set()
   const closed = (state.closed ??= new Set())
@@ -140,10 +139,9 @@ export function explorer(parent, state, project = false) {
       text.className = 'node-name'
       text.textContent = node.name
       row.append(text)
-      const hint = node.path === outputDir && project ? label : !folder && !project ? bytes(node) : ''
-      if (hint) {
+      if (!folder && !project) {
         const small = document.createElement('small')
-        small.textContent = hint
+        small.textContent = bytes(node)
         row.append(small)
       }
       row.onfocus = () =>
@@ -201,9 +199,8 @@ export function explorer(parent, state, project = false) {
   }
 
   return {
-    display(files, buildLabel) {
+    display(files) {
       entries = files
-      label = buildLabel
       folders.clear()
       roots = hierarchy(files, folders)
       // Corresponding chunks keep their position even when the file hash changes.

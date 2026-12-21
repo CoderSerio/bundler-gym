@@ -1,6 +1,7 @@
 import GymWorker from '#gym-worker'
 import {
   List,
+  LockKeyhole,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -38,6 +39,12 @@ import {
 import { EditorView, editorState, showCode } from './editor.js'
 import { esbuildCases, options } from './esbuild-cases.js'
 import { vendor } from './rollup-case.js'
+import { rollupCases } from './rollup-more.js'
+import { rolldownCases } from './rolldown-case.js'
+import { rspackCases } from './rspack-case.js'
+import { webpackCases } from './webpack-case.js'
+import { engineMark, engines, languageMenu, taskKey, threaded, unavailable } from './languages.js'
+import { isolated, isolationBlocker, prepareIsolation } from './isolation.js'
 import { knowledge } from './knowledge.js'
 import { explorer } from './explorer.js'
 import { entry, migrateDraft } from './paths.js'
@@ -45,6 +52,7 @@ import { entry, migrateDraft } from './paths.js'
 const $ = (selector) => document.querySelector(selector)
 const icons = {
   List,
+  LockKeyhole,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -104,6 +112,14 @@ const originals = ['00-basic', '01-cache', '02-tree-shaking', '03-split-vendor']
 const fixtures = JSON.parse($('#fixtures').textContent)
 const versions = JSON.parse($('#versions').textContent)
 const tasks = [...esbuildCases(fixtures), vendor]
+const variants = [
+  ...tasks,
+  ...rollupCases(fixtures),
+  ...rolldownCases(fixtures),
+  ...rspackCases(fixtures),
+  ...webpackCases(fixtures),
+]
+const variant = (id, engine) => variants.find((t) => t.id === id && t.engine === engine)
 const titles = [
   ['页面脚本', '页面样式', '体积预算'],
   ['重复构建', '更新 JS', '复用 CSS'],
@@ -156,11 +172,9 @@ function modal(title, html) {
 dialog.onclick = (e) => {
   if (e.target === dialog) dialog.close()
 }
-const solved = (t) => data.solved.includes(t.id)
-const names = { esbuild: 'esbuild', Rollup: 'rollup' }
-function engineMark(t) {
-  return t === vendor ? '<b class="rollup">R</b>' : '<b class="esbuild">»</b>'
-}
+const passed = (t) => data.solved.includes(taskKey(t))
+const solved = (t) => variants.some((v) => v.id === t.id && passed(v))
+const countEngines = (id) => variants.filter((t) => t.id === id && !blocked(t.engine)).length
 function progress() {
   $('#progress').innerHTML =
     `<span class="meter">${tasks.map((t) => `<i class="${solved(t) ? 'done' : ''}"></i>`).join('')}</span><span>${tasks.filter(solved).length} / ${tasks.length} 已通过</span>`
@@ -170,8 +184,8 @@ function library() {
     '练习题库',
     `<div class="catalog">${tasks
       .map(
-        (t) => `<button data-id="${t.id}" class="${task === t ? 'current' : ''}">
-    <span class="numeric">${t.id}</span><strong>${t.title}</strong><span class="spacer"></span><span class="engine-label">${engineMark(t)} ${t.engine}</span><span class="level">${t.level}</span>
+        (t) => `<button data-id="${t.id}" class="${task.id === t.id ? 'current' : ''}">
+    <span class="numeric">${t.id}</span><strong>${t.title}</strong><span class="spacer"></span><span class="engine-label">${countEngines(t.id)} 种语言</span><span class="level">${t.level}</span>
     ${solved(t) ? icon('CircleCheck', 18) : icon('Circle', 18)}</button>`,
       )
       .join('')}</div>`,
@@ -189,13 +203,26 @@ $('#help').onclick = () => {
   modal(
     '如何练习',
     `<div class="help">
+    <p>点编辑器左上角的「语言」切换打包器。每种语言有独立草稿和通过记录，任意一种通过就能点亮这一题。灰色选项可悬停或轻触查看原因。</p>
     <p>默认入口是 src/index.js，产物放在 output/。只需编辑和本题有关的配置。可写注释、单引号和尾逗号，不能写函数、导入语句或插件。</p>
-    <p><strong>运行</strong> 会调用真实打包器并展示每项检查。在「项目文件」里展开源码和 output/ 目录，或到「构建产物」切换构建轮次。两处显示同一轮产物。</p>
+    <p><strong>运行</strong> 会调用真实打包器并展示每项检查。左侧「项目文件」只显示输入文件。右下角的「构建产物」可以查看 output/，切换轮次对比不同版本。</p>
     <p><strong>提交判题</strong> 会重新运行全部检查，通过后记录进度。输入和产物均留在浏览器内，${persistent ? '草稿和进度保存在当前浏览器。' : '当前浏览器无法持久保存进度。'}</p>
-    <p>本题可用字段</p><code>${(options[task.id] || ['output.format', 'output.entryFileNames', 'output.chunkFileNames', 'output.manualChunks']).join(' · ')}</code>
+    <p>本题可用字段</p><code>${(task.fields || options[task.id] || ['output.format', 'output.entryFileNames', 'output.chunkFileNames', 'output.manualChunks']).join(' · ')}</code>
     <button class="simple" id="notices">第三方许可 ${icon('ChevronRight', 15)}</button></div>`,
   )
-  $('#notices').onclick = () => modal('第三方许可', $('#licenses').innerHTML)
+  $('#notices').onclick = async () => {
+    const inline = $('#licenses')
+    if (inline) return modal('第三方许可', inline.innerHTML)
+    modal('第三方许可', '<pre id="notices-text">正在读取…</pre>')
+    const content = $('#notices-text')
+    try {
+      const response = await fetch(import.meta.env.BASE_URL + 'licenses.txt')
+      if (!response.ok) throw Error()
+      content.textContent = await response.text()
+    } catch {
+      content.textContent = '无法加载第三方许可，请检查网络后重试。'
+    }
+  }
 }
 let task,
   problemTab,
@@ -252,11 +279,11 @@ function diagram() {
 function heading(t) {
   return `<h1><span>${t.id}.</span> ${t.title}</h1>
     <div class="tags"><span class="tag difficulty ${t.level === '进阶' ? 'medium' : ''}"><i></i>${t.level}</span>
-    <span class="tag">${engineMark(t)} ${t.engine}</span>
-    ${solved(t) ? `<span class="passed">${icon('CircleCheck', 15)} 已通过</span>` : ''}</div>`
+    <span class="tag">${engineMark(t.engine)} ${t.engine}</span>
+    ${passed(t) ? `<span class="passed">${icon('CircleCheck', 15)} 已通过</span>` : ''}</div>`
 }
 function knowledgeArticle(t) {
-  const { title, intro, sections, sources } = knowledge[t.id]
+  const { title, intro, sections, sources } = t.knowledge ?? knowledge[t.id]
   const format = (text) => escape(text).replace(/`([^`]+)`/g, '<code>$1</code>')
   const references = [
     ...sources,
@@ -282,13 +309,6 @@ function knowledgeArticle(t) {
     </footer>
   </article>`
 }
-function refreshProject() {
-  if (problemTab !== 'files') return
-  const source = Object.entries(task.files).map(([path, text]) => ({ path, text }))
-  const build = result?.builds?.[buildIndex]
-  viewer.display([...source, ...(build?.files ?? [])], build?.label)
-}
-
 function statement(tab) {
   viewer?.destroy()
   viewer = null
@@ -309,11 +329,11 @@ function statement(tab) {
   } else if (tab === 'files') {
     area.innerHTML = `<div class="project-files">
       <div id="project-browser"></div>
-      <footer><span>源文件与产物只读</span>
+      <footer><span>输入文件只读</span>
       <a href="${repo + originals[Number(task.id)]}" target="_blank" rel="noopener">查看原项目 ${icon('ArrowUpRight', 15)}</a></footer>
     </div>`
     viewer = explorer($('#project-browser'), projectState, true)
-    refreshProject()
+    viewer.display(Object.entries(task.files).map(([path, text]) => ({ path, text })))
   } else {
     area.innerHTML = `<article><h2>参考解法</h2><p>${task.explanation}</p><div id="solution" class="source"></div>
       <button id="apply" class="button secondary">${icon('ArrowDownToLine', 16)}填入编辑器</button>
@@ -338,13 +358,12 @@ function replaceText(text) {
   editor.focus()
 }
 function edited(text) {
-  data.drafts[task.id] = text
+  data.drafts[taskKey(task)] = text
   $('#modified').hidden = text === task.starter
   save()
   if (result?.source === text || (!running && !result)) return
   if (running) cancel()
   result = null
-  refreshProject()
   showResults('results')
 }
 $('#reset').onclick = () => {
@@ -377,7 +396,7 @@ function showResults(tab) {
   area.scrollTop = 0
   $('#timing').innerHTML = result?.builds ? `${icon('Timer', 15)} ${result.elapsed} ms` : ''
   if (running) {
-    area.innerHTML = `<div class="empty">${icon('LoaderCircle', 20)} 正在本地构建…</div>`
+    area.innerHTML = `<div class="empty">${icon('LoaderCircle', 20)} 正在用 ${task.engine} 构建…</div>`
   } else if (result?.error) {
     area.innerHTML = `<div class="error"><strong>${icon('CircleAlert')} 无法构建</strong><p>${escape(result.error)}</p></div>`
   } else if (!result) {
@@ -418,7 +437,6 @@ function showResults(tab) {
         button.setAttribute('aria-pressed', String(index === i))
       })
       preview.display(result.builds[i].files)
-      refreshProject()
     }
     buttons.forEach((button, index) => (button.onclick = () => displayBuild(index)))
     displayBuild(buildIndex)
@@ -439,7 +457,7 @@ function cancel() {
   worker = null
   busy(false)
 }
-function run(submitted = false) {
+function run(submitted = false, tab = 'results') {
   if (running) return
   const source = currentText()
   const current = ++generation
@@ -447,22 +465,20 @@ function run(submitted = false) {
   busy(true)
   result = null
   buildIndex = 0
-  refreshProject()
-  showResults('results')
+  showResults(tab)
   function finish(response) {
     if (generation !== current || !running) return
     clearTimeout(timeout)
     busy(false)
     result = { ...response, source, submitted }
-    refreshProject()
     if (response.error) cancel()
     if (submitted && response.checks?.every((check) => check.pass)) {
-      if (!solved(task)) data.solved.push(task.id)
+      if (!passed(task)) data.solved.push(taskKey(task))
       progress()
       save()
       if (problemTab === 'question') statement('question')
     }
-    showResults('results')
+    showResults($('#result-tabs [aria-pressed=true]').dataset.tab)
   }
   try {
     worker ??= new GymWorker()
@@ -470,7 +486,7 @@ function run(submitted = false) {
     worker.onerror = (event) =>
       finish({ error: event.message || '无法启动 Web Worker，请使用支持 WebAssembly 的现代浏览器。' })
     timeout = setTimeout(() => finish({ error: '构建超过 60 秒。请检查网络连接与配置后重试。' }), 60000)
-    worker.postMessage({ id: task.id, source, fixtures })
+    worker.postMessage({ task, source })
   } catch (error) {
     finish({ error: error.message })
   }
@@ -481,7 +497,7 @@ $('#run kbd').textContent = /Mac/.test(navigator.platform) ? '⌘ ↵' : 'Ctrl �
 window.addEventListener(
   'keydown',
   (e) => {
-    if (dialog.open) return
+    if (dialog.open || !$('#languages').hidden) return
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault()
       run()
@@ -490,12 +506,76 @@ window.addEventListener(
   },
   true,
 )
-function openTask() {
-  if (running) cancel()
+// A cross-origin isolation change can discard history.state. Carry only the UI
+// selection through the one-time reload, never the user's answer.
+const resumeKey = 'bundler-gym.resume'
+let resume
+try {
+  resume = JSON.parse(sessionStorage.getItem(resumeKey))
+  sessionStorage.removeItem(resumeKey)
+} catch {
+  resume = null
+}
+const isolationError = resume && !isolated ? '浏览器未能启用多线程，请在独立标签页打开或换用其他语言。' : ''
+const blocked = (engine) => {
+  if (!threaded(engine)) return ''
+  return (
+    isolationError ||
+    isolationBlocker() ||
+    (!isolated && !persistent ? '首次启用多线程需要刷新，请先允许此站点保存草稿。' : '')
+  )
+}
+
+const picker = languageMenu({
+  icon,
+  choices: () =>
+    engines.map((engine) => {
+      const item = variant(task.id, engine)
+      return {
+        engine,
+        current: engine === task.engine,
+        version: versions[engine],
+        passed: item && passed(item),
+        reason: item ? blocked(engine) : unavailable(task.id, engine),
+        note: threaded(engine) && !isolated ? '首次启用多线程将自动刷新一次，草稿会保留。' : '',
+      }
+    }),
+  async select(engine) {
+    const next = variant(task.id, engine)
+    if (!next || blocked(engine)) return
+    const showArtifacts = $('#result-tabs [aria-pressed=true]').dataset.tab === 'artifacts'
+    if (threaded(engine) && !isolated) {
+      const previous = task
+      toast('正在启用多线程，页面将自动刷新一次…')
+      try {
+        await prepareIsolation()
+        if (previous !== task) return
+        sessionStorage.setItem(
+          resumeKey,
+          JSON.stringify({ id: task.id, engine, tab: problemTab, showArtifacts }),
+        )
+        location.reload()
+      } catch {
+        toast('无法启用多线程。请允许此站点使用 Service Worker 后重试。')
+      }
+      return
+    }
+    switchLanguage(next, problemTab, showArtifacts)
+  },
+})
+
+function switchLanguage(next, tab, showArtifacts) {
+  data.engines ??= {}
+  data.engines[next.id] = next.engine
+  save()
+  loadTask(next, tab, showArtifacts)
+}
+function loadTask(next, tab = 'question', showArtifacts = false) {
+  if (running || task?.engine !== next.engine) cancel()
   $('#toast').hidden = true
-  const next = tasks.find((t) => t.id === location.hash.slice(1)) || tasks[1]
+  if (task?.id !== next.id || !Object.hasOwn(next.files, projectState.path)) projectState = { path: entry }
   task = next
-  const index = tasks.indexOf(task)
+  const index = tasks.findIndex((t) => t.id === task.id)
   $('#prev').disabled = index === 0
   $('#next').disabled = index === tasks.length - 1
   $('#prev').onclick = () => {
@@ -505,16 +585,27 @@ function openTask() {
     location.hash = tasks[index + 1].id
   }
   document.title = task.title + ' · Bundler Gym'
-  $('#filename').textContent = names[task.engine] + '.config.json5'
-  $('#engine').innerHTML = `<i></i>${task.engine} ${versions[task.engine]}<span>WASM</span>`
-  projectState = { path: entry }
+  picker.update(task.engine)
+  $('#filename').textContent = task.engine.toLowerCase() + '.config.json5'
+  $('#engine').innerHTML =
+    `<i></i>${task.engine} ${versions[task.engine]}<span>${task.engine === 'webpack' ? 'JS' : 'WASM'}</span>`
   artifactState = {}
-  const text = migrateDraft(data.drafts[task.id] ?? task.starter)
+  const text = migrateDraft(data.drafts[taskKey(task)] ?? task.starter)
   $('#modified').hidden = text === task.starter
   editor.setState(editorState(text, edited))
   progress()
-  statement('question')
-  run()
+  statement(tab)
+  run(false, showArtifacts ? 'artifacts' : 'results')
+}
+function openTask() {
+  const base = tasks.find((t) => t.id === location.hash.slice(1)) || tasks[1]
+  const choice = variant(base.id, data.engines?.[base.id] ?? task?.engine)
+  loadTask(choice && (!threaded(choice.engine) || isolated) ? choice : base)
 }
 window.addEventListener('hashchange', openTask)
-openTask()
+if (resume && isolated && variant(resume.id, resume.engine)) {
+  switchLanguage(variant(resume.id, resume.engine), resume.tab, resume.showArtifacts)
+} else {
+  openTask()
+  if (isolationError) toast(isolationError)
+}

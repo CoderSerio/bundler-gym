@@ -20,6 +20,13 @@ export function checkRelativePath(path, key) {
   }
 }
 
+// A colon denotes a digest length in Rollup and Rolldown templates. The
+// expanded name is still checked as a plain path after each build.
+export function checkFileTemplate(template, key) {
+  const name = typeof template === 'string' ? template.replace(/\[hash:\d+\]/g, '[hash]') : template
+  checkRelativePath(name, key)
+}
+
 // Replace only the header inserted by the original templates. Keep custom drafts intact.
 export function migrateDraft(text) {
   const headers = [

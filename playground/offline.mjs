@@ -1,4 +1,4 @@
-// The offline Vite build already embeds the worker, both WASM modules and the font.
+// The offline Vite build already embeds the worker, the single-threaded compilers and the font.
 // Inline the remaining module and stylesheet so the page opens directly via file://.
 import { readFileSync, writeFileSync } from 'node:fs'
 

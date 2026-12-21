@@ -1,4 +1,4 @@
-import { entry, outputDir, pathNote, checkOutputDir, checkRelativePath } from './paths.js'
+import { entry, outputDir, pathNote, checkOutputDir, checkRelativePath, checkFileTemplate } from './paths.js'
 
 const library = 'node_modules/tiny-format/index.js'
 
@@ -53,7 +53,7 @@ console.log('Early bird', formatPrice(129))
   docs: 'https://rollupjs.org/configuration-options/#output-manualchunks',
 }
 
-function checkObject(value, label, keys) {
+export function checkObject(value, label, keys) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error(`${label} 需要填写对象。`)
   }
@@ -72,7 +72,7 @@ function validate(config) {
   if (![undefined, 'es', 'esm', 'module'].includes(output.format))
     throw new Error('本关需要输出 ES 模块，试试 format: "es"。')
   for (const key of ['entryFileNames', 'chunkFileNames']) {
-    if (key in output) checkRelativePath(output[key], key)
+    if (key in output) checkFileTemplate(output[key], key)
   }
   const { manualChunks = {} } = output
   checkObject(manualChunks, 'manualChunks')
@@ -125,6 +125,10 @@ async function build(rollup, config, files, label) {
 
 export async function runVendor(rollup, config) {
   validate(config)
+  return buildVendor(rollup, config)
+}
+
+export async function buildVendor(rollup, config) {
   const files = vendor.files
   const first = await build(rollup, config, files, '首次构建')
   const edited = { ...files, [entry]: files[entry].replace('Early bird', 'Last chance') }
