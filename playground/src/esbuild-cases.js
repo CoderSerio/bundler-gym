@@ -1,3 +1,5 @@
+import { entry, outputDir, pathNote, checkOutputDir, checkRelativePath } from './paths.js'
+
 export function esbuildCases(sources) {
   return [
     {
@@ -8,16 +10,14 @@ export function esbuildCases(sources) {
       description:
         '页面准备上线了。HTML 已经写好了脚本和样式的引用路径，请把入口和它导入的 CSS 一起打包，生成两个指定文件，并控制总体积。',
       files: sources['00'],
-      starter: `{
-  entryPoints: ['src/index.js'],
-  outdir: 'dist',
+      starter: `${pathNote}
+{
   bundle: false,
   entryNames: '[name]',
   minify: false,
 }`,
-      solution: `{
-  entryPoints: ['src/index.js'],
-  outdir: 'dist',
+      solution: `${pathNote}
+{
   bundle: true,
   entryNames: 'bundle',
   minify: true,
@@ -29,8 +29,8 @@ export function esbuildCases(sources) {
       explanation:
         'bundle 会收集入口依赖，遇到 CSS 就单独输出样式表。entryNames 写成 bundle 后，两个文件共用同一个名称。开启 minify 可以去除多余的空白并缩短局部变量名。',
       checks: [
-        '生成 dist/bundle.js，包含页面逻辑',
-        '生成 dist/bundle.css，保留页面样式',
+        '生成 output/bundle.js，包含页面逻辑',
+        '生成 output/bundle.css，保留页面样式',
         '两份文件合计不超过 560 B',
       ],
       docs: 'https://esbuild.github.io/api/#bundle',
@@ -43,17 +43,15 @@ export function esbuildCases(sources) {
       description:
         '首页改了欢迎语，用户刷新后却还看到旧文案。每次发布都覆盖同名文件，浏览器还在用缓存里的旧脚本。请调整文件命名，让浏览器只下载有变化的文件。',
       files: sources['01'],
-      starter: `{
-  entryPoints: ['src/index.js'],
-  outdir: 'dist',
+      starter: `${pathNote}
+{
   bundle: true,
 
   // 调整入口文件的命名规则
   entryNames: '[name]',
 }`,
-      solution: `{
-  entryPoints: ['src/index.js'],
-  outdir: 'dist',
+      solution: `${pathNote}
+{
   bundle: true,
   entryNames: '[name]-[hash]',
 }`,
@@ -78,16 +76,14 @@ export function esbuildCases(sources) {
       description:
         '计算器只调用了加法，减法函数却跟着进了包。上次优化还误删了旧模块的初始化日志。请清理未使用的代码，同时保留页面依赖的行为。',
       files: sources['02'],
-      starter: `{
-  entryPoints: ['src/index.js'],
-  outdir: 'dist',
+      starter: `${pathNote}
+{
   bundle: true,
   treeShaking: false,
   drop: ['console'],
 }`,
-      solution: `{
-  entryPoints: ['src/index.js'],
-  outdir: 'dist',
+      solution: `${pathNote}
+{
   bundle: true,
   treeShaking: true,
 }`,
@@ -109,38 +105,41 @@ export function esbuildCases(sources) {
 
 // Each exercise exposes a small, documented subset of the native build API.
 export const options = {
-  '00': ['entryPoints', 'outdir', 'bundle', 'entryNames', 'minify', 'outfile'],
-  '01': ['entryPoints', 'outdir', 'bundle', 'entryNames', 'minify'],
-  '02': ['entryPoints', 'outdir', 'bundle', 'treeShaking', 'drop'],
+  '00': ['bundle', 'entryNames', 'minify', 'outfile'],
+  '01': ['bundle', 'entryNames', 'minify'],
+  '02': ['bundle', 'treeShaking', 'drop'],
 }
 
-function validate(id, config) {
-  const unknown = Object.keys(config).filter((k) => !options[id].includes(k))
+function buildOptions(id, config) {
+  const { entryPoints = [entry], outdir, ...settings } = config
+  const unknown = Object.keys(settings).filter((key) => !options[id].includes(key))
   if (unknown.length)
     throw Error('本题不支持 ' + unknown.join('、') + '。可用字段为 ' + options[id].join('、') + '。')
-  const entries = config.entryPoints
   if (
-    !Array.isArray(entries) ||
-    entries.length !== 1 ||
-    typeof entries[0] !== 'string' ||
-    !/^(?:\.\/|\/)?src\/index\.js$/.test(entries[0])
+    !Array.isArray(entryPoints) ||
+    entryPoints.length !== 1 ||
+    ![entry, './' + entry, '/' + entry].includes(entryPoints[0])
   ) {
-    throw Error("请将 entryPoints 设为只包含 'src/index.js' 的数组。")
+    throw Error('入口已预设为 src/index.js，请删除自定义入口。')
   }
-  if (!config.outdir && !config.outfile) throw Error('需要指定输出目录 outdir。')
-  for (const key of ['entryNames', 'outdir', 'outfile']) {
-    const value = config[key]
-    if (
-      value !== undefined &&
-      (typeof value !== 'string' ||
-        !value ||
-        value.length > 120 ||
-        value.includes('..') ||
-        /[\0-\x1f\\]/.test(value))
-    ) {
-      throw Error(key + ' 需要简短的项目内路径。')
-    }
+  checkOutputDir(outdir)
+  if (settings.entryNames !== undefined) {
+    if (typeof settings.entryNames === 'string')
+      settings.entryNames = settings.entryNames.replace(/^\.\//, '')
+    checkRelativePath(settings.entryNames, 'entryNames')
   }
+  if (settings.outfile !== undefined) {
+    // Keep the alternate single-file answer for 00, including old dist/bundle.js drafts.
+    const name =
+      typeof settings.outfile === 'string'
+        ? settings.outfile.replace(/^(?:\.\/)?(?:(?:dist|output)\/)?/, '')
+        : settings.outfile
+    checkRelativePath(name, 'outfile')
+    settings.outfile = outputDir + '/' + name
+  } else {
+    settings.outdir = outputDir
+  }
+  return { ...settings, entryPoints: [entry] }
 }
 
 function virtualFiles(files) {
@@ -164,18 +163,22 @@ function virtualFiles(files) {
 const verdict = (pass, detail) => ({ pass: Boolean(pass), detail })
 
 export async function runEsbuild(build, task, config) {
-  validate(task.id, config)
+  const settings = buildOptions(task.id, config)
   const builds = []
   async function compile(files, label) {
     const result = await build({
-      ...config,
+      ...settings,
       absWorkingDir: '/',
       plugins: [virtualFiles(files)],
       write: false,
       metafile: true,
       logLevel: 'silent',
     })
-    const artifacts = result.outputFiles.map((file) => ({ path: file.path.slice(1), text: file.text }))
+    const artifacts = result.outputFiles.map((file) => {
+      // Check the expanded template too. [dir] can introduce a new path segment.
+      if (!file.path.startsWith('/' + outputDir + '/')) throw Error('文件名模板必须将产物保留在 output/ 内。')
+      return { path: file.path.slice(1), text: file.text }
+    })
     builds.push({ label, files: artifacts })
     const byExt = (ext) => artifacts.find((f) => f.path.endsWith(ext))
     return {
@@ -190,19 +193,18 @@ export async function runEsbuild(build, task, config) {
   const { js, css, outputs, bytes } = await compile(files, '首次构建')
   let checks
   if (task.id === '00') {
-    const page = outputs['dist/bundle.js']
-    const style = outputs['dist/bundle.css']
+    const page = outputs['output/bundle.js']
+    const style = outputs['output/bundle.css']
     checks = [
-      verdict(page?.entryPoint === 'src/index.js' && page.imports.length === 0, js?.path ?? '未生成 JS'),
+      verdict(page?.entryPoint === entry && page.imports.length === 0, js?.path ?? '未生成 JS'),
       verdict(
-        page?.cssBundle === 'dist/bundle.css' && style?.inputs['src/styles.css']?.bytesInOutput > 0,
+        page?.cssBundle === 'output/bundle.css' && style?.inputs['src/styles.css']?.bytesInOutput > 0,
         css?.path ?? '没有找到独立的 CSS 文件',
       ),
       verdict(js && css && bytes <= 560, css ? '实际体积 ' + bytes + ' B' : '缺少样式表，暂时无法比较总体积'),
     ]
   } else if (task.id === '01') {
     const repeat = await compile(files, '原样重建')
-    const entry = 'src/index.js'
     const changed = await compile(
       { ...files, [entry]: files[entry].replace('Build-Gym', 'Build-Gym 2.0') },
       '修改欢迎语',

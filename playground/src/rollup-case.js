@@ -1,4 +1,5 @@
-const entry = 'src/index.js'
+import { entry, outputDir, pathNote, checkOutputDir, checkRelativePath } from './paths.js'
+
 const library = 'node_modules/tiny-format/index.js'
 
 export const vendor = {
@@ -18,8 +19,8 @@ console.log('Early bird', formatPrice(129))
 }
 `,
   },
-  starter: `{
-  input: 'src/index.js',
+  starter: `${pathNote}
+{
   output: {
     format: 'es',
     entryFileNames: '[name]-[hash].js',
@@ -27,8 +28,8 @@ console.log('Early bird', formatPrice(129))
     manualChunks: {},
   },
 }`,
-  solution: `{
-  input: 'src/index.js',
+  solution: `${pathNote}
+{
   output: {
     format: 'es',
     entryFileNames: '[name]-[hash].js',
@@ -64,23 +65,20 @@ function checkObject(value, label, keys) {
 
 function validate(config) {
   checkObject(config, '配置', ['input', 'output'])
-  const { input, output } = config
-  if (input !== entry && input !== './' + entry) throw new Error(`请将 input 设为题目入口 ${entry}。`)
-  checkObject(output, 'output', ['format', 'entryFileNames', 'chunkFileNames', 'manualChunks'])
+  const { input = entry, output } = config
+  if (input !== entry && input !== './' + entry) throw new Error(`入口已预设为 ${entry}，请删除自定义入口。`)
+  checkObject(output, 'output', ['format', 'entryFileNames', 'chunkFileNames', 'manualChunks', 'dir'])
+  checkOutputDir(output.dir)
   if (![undefined, 'es', 'esm', 'module'].includes(output.format))
     throw new Error('本关需要输出 ES 模块，试试 format: "es"。')
   for (const key of ['entryFileNames', 'chunkFileNames']) {
-    if (key in output && typeof output[key] !== 'string') throw new Error(`${key} 需要填写文件名模板字符串。`)
+    if (key in output) checkRelativePath(output[key], key)
   }
   const { manualChunks = {} } = output
   checkObject(manualChunks, 'manualChunks')
   for (const [name, ids] of Object.entries(manualChunks)) {
-    if (
-      !name ||
-      name in Object.prototype ||
-      !Array.isArray(ids) ||
-      !ids.every((id) => typeof id === 'string')
-    ) {
+    checkRelativePath(name, 'manualChunks')
+    if (name in Object.prototype || !Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) {
       throw new Error('manualChunks 的键是分组名，值是模块名组成的数组。')
     }
   }
@@ -88,7 +86,7 @@ function validate(config) {
 
 async function build(rollup, config, files, label) {
   const bundle = await rollup({
-    input: config.input,
+    input: entry,
     plugins: [
       {
         name: 'gym-files',
@@ -102,7 +100,7 @@ async function build(rollup, config, files, label) {
     ],
   })
   try {
-    const { output } = await bundle.generate(config.output)
+    const { output } = await bundle.generate({ ...config.output, dir: outputDir })
     const app = output.find((chunk) => chunk.isEntry)
     const dep = output.find(
       (chunk) =>
@@ -110,10 +108,15 @@ async function build(rollup, config, files, label) {
         chunk.moduleIds[0] === '/' + library &&
         app.imports.includes(chunk.fileName),
     )
+    // generate() returns chunk names relative to output.dir.
+    const path = (chunk) => {
+      checkRelativePath(chunk.fileName, '文件名')
+      return outputDir + '/' + chunk.fileName
+    }
     return {
-      app: app.fileName,
-      dep: dep?.fileName,
-      build: { label, files: output.map((chunk) => ({ path: chunk.fileName, text: chunk.code })) },
+      app: path(app),
+      dep: dep && path(dep),
+      build: { label, files: output.map((chunk) => ({ path: path(chunk), text: chunk.code })) },
     }
   } finally {
     await bundle.close()

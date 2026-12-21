@@ -29,18 +29,18 @@ import {
   ArrowUpRight,
   Lightbulb,
   BookOpenText,
-  FileCode,
   LoaderCircle,
   Circle,
   CircleAlert,
   CheckCheck,
-  LockKeyhole,
   ArrowDownToLine,
 } from 'lucide'
 import { EditorView, editorState, showCode } from './editor.js'
 import { esbuildCases, options } from './esbuild-cases.js'
 import { vendor } from './rollup-case.js'
 import { knowledge } from './knowledge.js'
+import { explorer } from './explorer.js'
+import { entry, migrateDraft } from './paths.js'
 
 const $ = (selector) => document.querySelector(selector)
 const icons = {
@@ -73,12 +73,10 @@ const icons = {
   ArrowUpRight,
   Lightbulb,
   BookOpenText,
-  FileCode,
   LoaderCircle,
   Circle,
   CircleAlert,
   CheckCheck,
-  LockKeyhole,
   ArrowDownToLine,
 }
 function icon(name, size = 17) {
@@ -191,16 +189,19 @@ $('#help').onclick = () => {
   modal(
     '如何练习',
     `<div class="help">
-    <p>从题库选择一道题，只编辑配置对象。可写注释、单引号和尾逗号，不能写函数、导入语句或插件。</p>
-    <p><strong>运行</strong> 会调用真实打包器并展示每项检查。切换到「构建产物」即可查看每一轮生成的代码和文件大小。</p>
+    <p>默认入口是 src/index.js，产物放在 output/。只需编辑和本题有关的配置。可写注释、单引号和尾逗号，不能写函数、导入语句或插件。</p>
+    <p><strong>运行</strong> 会调用真实打包器并展示每项检查。在「项目文件」里展开源码和 output/ 目录，或到「构建产物」切换构建轮次。两处显示同一轮产物。</p>
     <p><strong>提交判题</strong> 会重新运行全部检查，通过后记录进度。输入和产物均留在浏览器内，${persistent ? '草稿和进度保存在当前浏览器。' : '当前浏览器无法持久保存进度。'}</p>
-    <p>本题可用字段</p><code>${(options[task.id] || ['input', 'output.format', 'output.entryFileNames', 'output.chunkFileNames', 'output.manualChunks']).join(' · ')}</code>
+    <p>本题可用字段</p><code>${(options[task.id] || ['output.format', 'output.entryFileNames', 'output.chunkFileNames', 'output.manualChunks']).join(' · ')}</code>
     <button class="simple" id="notices">第三方许可 ${icon('ChevronRight', 15)}</button></div>`,
   )
   $('#notices').onclick = () => modal('第三方许可', $('#licenses').innerHTML)
 }
 let task,
   problemTab,
+  projectState,
+  artifactState,
+  buildIndex,
   result,
   viewer,
   preview,
@@ -281,8 +282,16 @@ function knowledgeArticle(t) {
     </footer>
   </article>`
 }
+function refreshProject() {
+  if (problemTab !== 'files') return
+  const source = Object.entries(task.files).map(([path, text]) => ({ path, text }))
+  const build = result?.builds?.[buildIndex]
+  viewer.display([...source, ...(build?.files ?? [])], build?.label)
+}
+
 function statement(tab) {
   viewer?.destroy()
+  viewer = null
   const area = $('#statement')
   area.scrollTop = 0
   problemTab = tab
@@ -298,20 +307,13 @@ function statement(tab) {
   } else if (tab === 'knowledge') {
     area.innerHTML = knowledgeArticle(task)
   } else if (tab === 'files') {
-    const paths = Object.keys(task.files)
-    area.innerHTML = `<article><div class="line"><h2>项目文件</h2><span class="spacer"></span><span class="note">${icon('LockKeyhole', 13)} 只读</span></div>
-      <div class="paths">${paths.map((path) => `<button>${icon('FileCode', 15)}${path}</button>`).join('')}</div><div class="source" id="file-content"></div>
-      <a class="doclink" href="${repo + originals[Number(task.id)]}" target="_blank" rel="noopener">查看原项目 ${icon('ArrowUpRight', 15)}</a></article>`
-    const buttons = area.querySelectorAll('.paths button')
-    buttons.forEach(
-      (b, i) =>
-        (b.onclick = () => {
-          buttons.forEach((el) => el.classList.toggle('selected', el === b))
-          viewer?.destroy()
-          viewer = showCode($('#file-content'), task.files[paths[i]])
-        }),
-    )
-    buttons[0].click()
+    area.innerHTML = `<div class="project-files">
+      <div id="project-browser"></div>
+      <footer><span>源文件与产物只读</span>
+      <a href="${repo + originals[Number(task.id)]}" target="_blank" rel="noopener">查看原项目 ${icon('ArrowUpRight', 15)}</a></footer>
+    </div>`
+    viewer = explorer($('#project-browser'), projectState, true)
+    refreshProject()
   } else {
     area.innerHTML = `<article><h2>参考解法</h2><p>${task.explanation}</p><div id="solution" class="source"></div>
       <button id="apply" class="button secondary">${icon('ArrowDownToLine', 16)}填入编辑器</button>
@@ -339,11 +341,11 @@ function edited(text) {
   data.drafts[task.id] = text
   $('#modified').hidden = text === task.starter
   save()
+  if (result?.source === text || (!running && !result)) return
   if (running) cancel()
-  if (result?.source !== text) {
-    result = null
-    showResults('results')
-  }
+  result = null
+  refreshProject()
+  showResults('results')
 }
 $('#reset').onclick = () => {
   replaceText(task.starter)
@@ -370,6 +372,7 @@ $('#expand').onclick = () => {
 function showResults(tab) {
   tabs('#result-tabs', tab)
   preview?.destroy()
+  preview = null
   const area = $('#result')
   area.scrollTop = 0
   $('#timing').innerHTML = result?.builds ? `${icon('Timer', 15)} ${result.elapsed} ms` : ''
@@ -403,33 +406,22 @@ function showResults(tab) {
         .join('')}</div>`
     if (submitted) $('#continue').onclick = () => (nextTask ? (location.hash = nextTask.id) : library())
   } else {
-    area.innerHTML = `<div class="outputs"><div class="builds">${result.builds.map((b, i) => `<button data-index="${i}">${b.label}</button>`).join('')}</div>
-      <div class="paths" id="generated"></div><div id="artifact-content" class="source"></div></div>`
+    area.innerHTML = `<div class="outputs">
+      <div class="builds" aria-label="构建轮次">${result.builds.map((b) => `<button>${b.label}</button>`).join('')}</div>
+      <div id="generated"></div>
+    </div>`
     const buttons = area.querySelectorAll('.builds button')
-    buttons.forEach(
-      (b, i) =>
-        (b.onclick = () => {
-          buttons.forEach((el) => el.classList.toggle('selected', el === b))
-          const files = result.builds[i].files
-          $('#generated').innerHTML = files
-            .map(
-              (f) =>
-                `<button>${escape(f.path)}<span>${new TextEncoder().encode(f.text).length} B</span></button>`,
-            )
-            .join('')
-          const paths = area.querySelectorAll('#generated button')
-          paths.forEach(
-            (item, j) =>
-              (item.onclick = () => {
-                paths.forEach((el) => el.classList.toggle('selected', el === item))
-                preview?.destroy()
-                preview = showCode($('#artifact-content'), files[j].text)
-              }),
-          )
-          paths[0]?.click()
-        }),
-    )
-    buttons[0].click()
+    preview = explorer($('#generated'), artifactState)
+    function displayBuild(i) {
+      buildIndex = i
+      buttons.forEach((button, index) => {
+        button.setAttribute('aria-pressed', String(index === i))
+      })
+      preview.display(result.builds[i].files)
+      refreshProject()
+    }
+    buttons.forEach((button, index) => (button.onclick = () => displayBuild(index)))
+    displayBuild(buildIndex)
   }
 }
 $('#result-tabs').onclick = (e) => {
@@ -454,12 +446,15 @@ function run(submitted = false) {
   if (document.body.classList.contains('expanded')) $('#expand').click()
   busy(true)
   result = null
+  buildIndex = 0
+  refreshProject()
   showResults('results')
   function finish(response) {
     if (generation !== current || !running) return
     clearTimeout(timeout)
     busy(false)
     result = { ...response, source, submitted }
+    refreshProject()
     if (response.error) cancel()
     if (submitted && response.checks?.every((check) => check.pass)) {
       if (!solved(task)) data.solved.push(task.id)
@@ -512,7 +507,9 @@ function openTask() {
   document.title = task.title + ' · Bundler Gym'
   $('#filename').textContent = names[task.engine] + '.config.json5'
   $('#engine').innerHTML = `<i></i>${task.engine} ${versions[task.engine]}<span>WASM</span>`
-  const text = data.drafts[task.id] ?? task.starter
+  projectState = { path: entry }
+  artifactState = {}
+  const text = migrateDraft(data.drafts[task.id] ?? task.starter)
   $('#modified').hidden = text === task.starter
   editor.setState(editorState(text, edited))
   progress()

@@ -4,6 +4,7 @@ import { build } from 'esbuild'
 import { readCases } from '../fixtures.mjs'
 import { esbuildCases, runEsbuild } from '../src/esbuild-cases.js'
 import { parseConfig } from '../src/config.js'
+import { migrateDraft } from '../src/paths.js'
 
 const tasks = esbuildCases(readCases())
 for (const task of tasks) {
@@ -23,6 +24,9 @@ test('允许不同的哈希命名，拒绝看起来像哈希的常量', async ()
   const task = tasks[1]
   const compare = (entryNames) => runEsbuild(build, task, { ...parseConfig(task.starter), entryNames })
   const good = await compare('assets/app.[hash]')
+  for (const { files } of good.builds) {
+    assert.ok(files.every(({ path }) => path.startsWith('output/assets/app.')))
+  }
   assert.deepEqual(
     good.checks.map((c) => c.pass),
     [true, true, true],
@@ -32,6 +36,29 @@ test('允许不同的哈希命名，拒绝看起来像哈希的常量', async ()
     fixed.checks.map((c) => c.pass),
     [true, false, true],
   )
+})
+
+test('旧模板保留编辑内容，迁移前后都在 output/ 构建', async () => {
+  const body = "  // 我的缓存策略\n  bundle: true,\n  entryNames: 'js/[name].[hash]',\n}"
+  const original = "{\n  entryPoints: ['src/index.js'],\n  outdir: 'dist',\n" + body
+  const migrated = migrateDraft(original)
+  assert.ok(migrated.endsWith(body))
+  assert.equal(migrateDraft(migrated), migrated)
+  const run = (text) => runEsbuild(build, tasks[1], parseConfig(text))
+  const result = await run(migrated)
+  assert.deepEqual(await run(original), result)
+  assert.ok(result.builds.every(({ files }) => files.every(({ path }) => path.startsWith('output/js/'))))
+})
+
+test('00 也接受 outfile 单文件命名，并保留旧版路径的等价解', async () => {
+  for (const outfile of ['bundle.js', 'output/bundle.js', 'dist/bundle.js']) {
+    const result = await runEsbuild(build, tasks[0], { outfile, bundle: true, minify: true })
+    assert.ok(result.checks.every((item) => item.pass))
+  }
+})
+
+test('模板展开后也不能跳出 output/', async () => {
+  await assert.rejects(runEsbuild(build, tasks[1], { bundle: true, entryNames: '[dir]../[name]' }), /output/)
 })
 test('不执行配置代码，拒绝题外字段', async () => {
   assert.throws(() => parseConfig('{ bundle: alert(1) }'))

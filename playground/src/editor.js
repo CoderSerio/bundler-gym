@@ -11,10 +11,11 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { bracketMatching, indentOnInput, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { javascript } from '@codemirror/lang-javascript'
+import { css } from '@codemirror/lang-css'
 import { tags } from '@lezer/highlight'
 
 const colors = HighlightStyle.define([
-  { tag: [tags.propertyName, tags.labelName, tags.variableName], color: 'var(--syntax-key)' },
+  { tag: [tags.propertyName, tags.labelName, tags.variableName, tags.tagName], color: 'var(--syntax-key)' },
   { tag: tags.string, color: 'var(--syntax-str)' },
   { tag: tags.comment, color: 'var(--syntax-note)' },
   { tag: [tags.keyword, tags.bool, tags.number], color: 'var(--syntax-val)' },
@@ -26,6 +27,7 @@ export function editorState(doc, onChange) {
     doc,
     extensions: [
       lineNumbers(),
+      EditorView.lineWrapping,
       javascript(),
       syntaxHighlighting(colors),
       EditorState.tabSize.of(2),
@@ -44,14 +46,16 @@ export function editorState(doc, onChange) {
     ],
   })
 }
-export function showCode(parent, doc) {
+export function showCode(parent, doc, path) {
   return new EditorView({
     parent,
     doc,
     extensions: [
       EditorView.editable.of(false),
+      EditorState.readOnly.of(true),
       EditorView.lineWrapping,
-      javascript(),
+      ...(path ? [lineNumbers(), EditorView.contentAttributes.of({ 'aria-label': path + '，只读' })] : []),
+      path?.endsWith('.css') ? css() : javascript(),
       syntaxHighlighting(colors),
     ],
   })
