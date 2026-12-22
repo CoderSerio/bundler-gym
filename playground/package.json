@@ -1,0 +1,43 @@
+{
+  "name": "bundler-gym-playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "build:offline": "vp build --mode offline && node offline.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-css": "6.3.1",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "@emnapi/core": "2.0.0-beta.3",
+    "@emnapi/runtime": "2.0.0-beta.3",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
+    "@lezer/highlight": "1.2.5",
+    "@napi-rs/wasm-runtime": "1.2.7",
+    "@rolldown/browser": "1.5.1",
+    "@rollup/browser": "5.1.0",
+    "@rspack/browser": "2.3.7",
+    "acorn": "8.19.2",
+    "acorn-walk": "8.3.5",
+    "esbuild-wasm": "0.28.2",
+    "json5": "2.2.3",
+    "lucide": "1.94.0",
+    "quickjs-emscripten-core": "0.32.0",
+    "rspack-chain": "2.4.0",
+    "unenv": "2.0.0-rc.24",
+    "webpack": "5.114.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "vite-plus": "1.9.0"
+  }
+}

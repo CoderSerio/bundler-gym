@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="在浏览器里切换 esbuild、Rollup、Rolldown、Rspack 和 webpack，练习打包配置。通过真实构建学习缓存、Tree Shaking 与依赖拆分。">
+  <title>Bundler Gym</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="35" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M2 23l16 8.8L34 23v4.6L18 36 2 27.6z" fill="#5842da"/>
+        <path d="M2 15l16 8.8L34 15v4.8l-16 8.6-16-8.6z" fill="#7660f1"/>
+        <path d="M2 8.5 18 0l16 8.5L18 17z" fill="#a296ff"/>
+        <path d="M2 8.5 18 17v4.3L2 12.8z" fill="#7153ec"/>
+        <path d="M34 8.5 18 17v4.3l16-8.5z" fill="#4a36bd"/>
+        <path d="m18 4 8.5 4.5-8.5 4.6-8.5-4.6z" fill="#fafaff"/>
+      </svg>Bundler Gym
+    </div>
+    <span class="divider"></span>
+    <button id="library" class="button" aria-haspopup="dialog"><i data-icon="List"></i>题库<i data-icon="ChevronDown"></i></button>
+    <button class="icon" id="prev" title="上一题" aria-label="上一题"><i data-icon="ChevronLeft"></i></button>
+    <button class="icon" id="next" title="下一题" aria-label="下一题"><i data-icon="ChevronRight"></i></button>
+    <div class="spacer"></div>
+    <button id="progress" title="查看通关进度"></button>
+    <span class="divider wide"></span>
+    <button class="icon" id="help" title="使用说明" aria-label="使用说明"><i data-icon="CircleHelp"></i></button>
+    <button class="icon" id="theme" title="切换主题" aria-label="切换主题"></button>
+    <a class="icon wide" href="https://github.com/CoderSerio/bundler-gym" target="_blank" rel="noopener" title="GitHub 项目" aria-label="GitHub 项目">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.38c.6.1.82-.26.82-.58v-2.14c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.1-.74.08-.73.08-.73 1.21.08 1.85 1.24 1.85 1.24 1.08 1.84 2.82 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.66-.31-5.46-1.34-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.24 2.87.12 3.18a4.64 4.64 0 0 1 1.24 3.22c0 4.6-2.8 5.61-5.48 5.91.43.37.82 1.11.82 2.24v3.18c0 .32.22.69.83.57A12 12 0 0 0 12 .5z"/></svg>
+    </a>
+  </header>
+  <main>
+    <section class="pane problem">
+      <nav class="tabs" id="problem-tabs" aria-label="练习内容">
+        <button data-tab="question"><i data-icon="FileText"></i>题目描述</button>
+        <button data-tab="knowledge"><i data-icon="GraduationCap"></i>相关知识</button>
+        <button data-tab="files"><i data-icon="FolderOpen"></i>项目文件</button>
+        <button data-tab="answer"><i data-icon="BookOpen"></i>题解</button>
+      </nav>
+      <div id="statement" class="scroll"></div>
+    </section>
+    <section class="pane code" aria-label="配置编辑器">
+      <div class="code-head">
+        <button id="language" aria-haspopup="menu" aria-expanded="false" aria-controls="languages"></button>
+        <span class="file-tab"><i data-icon="Braces"></i><span id="filename"></span><span id="modified" hidden></span></span>
+        <div class="spacer"></div>
+        <button class="icon" id="reset" title="恢复初始模板" aria-label="恢复初始模板"><i data-icon="RotateCcw"></i></button>
+        <button class="icon" id="copy" title="复制配置" aria-label="复制配置"><i data-icon="Copy"></i></button>
+        <button class="icon" id="expand" title="展开编辑器" aria-label="展开编辑器"><i data-icon="Maximize2"></i></button>
+      </div>
+      <div id="editor"></div>
+      <div class="code-foot">
+        <span id="engine"></span>
+        <div class="spacer"></div>
+        <button id="run" class="button" title="运行并查看结果，快捷键 Ctrl / ⌘ + Enter"><i data-icon="Play"></i>运行 <kbd></kbd></button>
+        <button id="submit" class="button accent"><i data-icon="Send"></i>提交判题</button>
+      </div>
+    </section>
+    <section class="pane output">
+      <nav class="tabs" id="result-tabs" aria-label="构建结果">
+        <button data-tab="results"><i data-icon="ListChecks"></i>判题结果</button>
+        <button data-tab="artifacts"><i data-icon="Package"></i>构建产物</button>
+        <div class="spacer"></div>
+        <div id="timing"></div>
+      </nav>
+      <div id="result" class="scroll" aria-live="polite"></div>
+    </section>
+  </main>
+  <div id="languages" hidden>
+    <div class="language-title">选择打包器</div>
+    <div role="menu" aria-label="选择打包器"></div>
+    <div id="language-hint" role="status"></div>
+  </div>
+  <dialog id="dialog"><div id="popup"></div></dialog>
+  <div id="toast" role="status" hidden></div>
+  <!-- gym-data -->
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
