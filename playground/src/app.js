@@ -39,7 +39,7 @@ import {
 import { EditorView, editorState, showCode } from './editor.js'
 import { setupPanels } from './panels.js'
 import { catalog, originals } from './catalog.js'
-import { options } from './esbuild-cases.js'
+import { fieldNotes, fieldsOf } from './field-notes.js'
 import { engineMark, engines, languageMenu, taskKey, threaded, unavailable } from './languages.js'
 import { isolated, isolationBlocker, prepareIsolation } from './isolation.js'
 import { knowledge } from './knowledge.js'
@@ -213,7 +213,7 @@ $('#help').onclick = () => {
     <p>默认入口是 src/index.js，产物放在 output/。${instructions}</p>
     <p><strong>运行</strong> 会调用真实打包器并展示每项检查。左侧「项目文件」只显示输入文件。右下角的「构建产物」可以查看 output/，切换轮次对比不同版本。</p>
     <p><strong>提交判题</strong> 会重新运行全部检查，通过后记录进度。输入和产物均留在浏览器内，${persistent ? '草稿和进度保存在当前浏览器。' : '当前浏览器无法持久保存进度。'}</p>
-    <p>${scriptTask(task) ? '本题常用接口' : '本题可用字段'}</p><code>${(task.fields || options[task.id] || ['output.format', 'output.entryFileNames', 'output.chunkFileNames', 'output.manualChunks']).join(' · ')}</code>
+    <p>${scriptTask(task) ? '本题常用接口' : '本题可用字段'}</p><code>${fieldsOf(task).join(' · ')}</code>
     <button class="simple" id="notices">第三方许可 ${icon('ChevronRight', 15)}</button></div>`,
   )
   $('#notices').onclick = async () => {
@@ -304,6 +304,9 @@ function knowledgeArticle(t) {
     ${sections
       .map(({ heading, text }) => `<section><h3>${format(heading)}</h3><p>${format(text)}</p></section>`)
       .join('')}
+    <section><h3>${scriptTask(t) ? '接口速查' : '字段速查'}</h3><dl>${fieldNotes(t)
+      .map(([name, text]) => `<dt><code>${escape(name)}</code></dt><dd>${format(text)}</dd>`)
+      .join('')}</dl></section>
     <footer>
       <h3>${icon('BookOpenText')} 原文出处</h3>
       ${references

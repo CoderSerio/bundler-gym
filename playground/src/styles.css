@@ -1344,6 +1344,15 @@ pre {
   font: 500 0.87em/1.5 var(--mono);
   overflow-wrap: anywhere;
 }
+.knowledge dt {
+  margin-top: 10px;
+}
+.knowledge dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.86;
+  color: var(--body);
+}
 .knowledge footer {
   border-top: 1px solid var(--line);
   margin-top: 23px;
